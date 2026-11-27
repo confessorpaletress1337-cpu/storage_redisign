@@ -15,8 +15,9 @@ public sealed class MainViewModel : ViewModelBase
     private const string DocumentSearchKey = "main-documents";
     private const string HistoryLoadKey = "main-container-history";
     private const string ContainerLoadOperation = "Загрузка контейнеров";
+    private const int ContainerSearchDelayMs = 500;
 
-    private readonly IContainerService _containerService;
+    private readonly IApiService _apiService;
     private readonly IAuthStateService _authState;
     private readonly IThemeService _themeService;
     private readonly ITaskExecutionService _taskExecutionService;
@@ -26,8 +27,16 @@ public sealed class MainViewModel : ViewModelBase
     private RelayCommand? _clearFiltersCommand;
     private RelayCommand? _toggleThemeCommand;
     private AsyncRelayCommand? _openHistoryDocumentCommand;
+    private RelayCommand? _openPriceEditorCommand;
+    private RelayCommand? _cancelPriceEditCommand;
+    private AsyncRelayCommand? _savePriceCommand;
 
     private ContainerWithDetailDto? _selectedContainer;
+    private ContainerWithDetailDto? _priceTarget;
+    private string _priceInput = string.Empty;
+    private int _priceModeIndex;
+    private bool _isSavingPrice;
+    private string _priceError = string.Empty;
     private ContainerHistoryGraphViewModel _historyGraph = ContainerHistoryGraphViewModel.Empty;
     private bool _isHistoryLoading;
     private string _historyError = string.Empty;
@@ -44,16 +53,18 @@ public sealed class MainViewModel : ViewModelBase
     private DocumentTypeDto? _selectedDocumentType;
     private DocumentDto? _selectedDocument;
     private bool _clearingFilters;
+    private bool _refreshCountersPending = true;
+    private int? _countersDocumentId;
 
     public MainViewModel(
-        IContainerService containerService,
+        IApiService apiService,
         IAuthStateService authState,
         IThemeService themeService,
         ITaskExecutionService taskExecutionService,
         ICommandFactory commandFactory,
         IContainerHistoryGraphLayoutService historyLayout)
     {
-        _containerService = containerService;
+        _apiService = apiService;
         _authState = authState;
         _themeService = themeService;
         _taskExecutionService = taskExecutionService;
@@ -61,7 +72,6 @@ public sealed class MainViewModel : ViewModelBase
         _historyLayout = historyLayout;
 
         ContainersView = CollectionViewSource.GetDefaultView(Containers);
-        ContainersView.Filter = MatchesFilters;
     }
 
     public ObservableCollection<ContainerWithDetailDto> Containers { get; } = [];
@@ -82,6 +92,16 @@ public sealed class MainViewModel : ViewModelBase
         _commandFactory.CreateCommand<ContainerHistoryViewModel>(
             OpenHistoryDocumentAsync, "Открытие документа из истории", ShowError, item => item.HasDocument);
 
+    public ICommand OpenPriceEditorCommand => _openPriceEditorCommand ??=
+        _commandFactory.CreateCommand(OpenPriceEditor, () => SelectedContainer is not null && !IsLoading && !IsSavingPrice && !IsPriceEditorOpen);
+
+    public ICommand CancelPriceEditCommand => _cancelPriceEditCommand ??=
+        _commandFactory.CreateCommand(ClosePriceEditor, () => IsPriceEditorOpen && !IsSavingPrice);
+
+    public ICommand SavePriceCommand => _savePriceCommand ??=
+        _commandFactory.CreateCommand(SavePriceAsync, "Установка цены", ShowPriceError,
+            () => IsPriceEditorOpen && !IsLoading && !IsSavingPrice);
+
     public string Username => _authState.Username ?? "Пользователь";
     public string Permission => _authState.Permission;
     public bool IsDarkTheme => _themeService.IsDarkTheme;
@@ -90,6 +110,34 @@ public sealed class MainViewModel : ViewModelBase
     {
         get => _selectedContainer;
         set => Set(ref _selectedContainer, value);
+    }
+
+    public bool IsPriceEditorOpen => _priceTarget is not null;
+    public bool CanEditPriceInputs => !IsSavingPrice;
+    public bool HasPriceError => !string.IsNullOrEmpty(PriceError);
+
+    public string PriceInput
+    {
+        get => _priceInput;
+        set => Set(ref _priceInput, value);
+    }
+
+    public int PriceModeIndex
+    {
+        get => _priceModeIndex;
+        set => Set(ref _priceModeIndex, value);
+    }
+
+    public bool IsSavingPrice
+    {
+        get => _isSavingPrice;
+        private set => Set(ref _isSavingPrice, value);
+    }
+
+    public string PriceError
+    {
+        get => _priceError;
+        private set => Set(ref _priceError, value);
     }
 
     public ContainerHistoryGraphViewModel HistoryGraph
@@ -192,34 +240,40 @@ public sealed class MainViewModel : ViewModelBase
     }
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
-    public int TotalCount => Containers.Count;
-    public int AvailableCount => Containers.Count(item => item.IsActive == 1 && item.IsReserved != 1 && item.IsDefected != 1);
-    public int ReservedCount => Containers.Count(item => item.IsActive == 1 && item.IsReserved == 1);
-    public int DefectedCount => Containers.Count(item => item.IsActive == 1 && item.IsDefected == 1);
+    public int TotalCount { get; private set; }
+    public int AvailableCount { get; private set; }
+    public int ReservedCount { get; private set; }
+    public int DefectedCount { get; private set; }
 
     public Task LoadInitialAsync() => LoadAsync();
 
-    public Task LoadAsync() => ScheduleContainerLoad(activeOnly: true);
+    public Task LoadAsync()
+    {
+        _refreshCountersPending = true;
+        return ScheduleContainerLoad(0);
+    }
 
-    private Task ScheduleContainerLoad(bool activeOnly) => _taskExecutionService.ExecuteWithDebounceAsync(
-        ContainerLoadKey, token => LoadContainersAsync(activeOnly, token), 0, ContainerLoadOperation, ShowError);
+    private Task ScheduleContainerLoad(int delayMs) => _taskExecutionService.ExecuteWithDebounceAsync(
+        ContainerLoadKey, LoadContainersAsync, delayMs, ContainerLoadOperation, ShowError);
 
-    private async Task LoadContainersAsync(bool activeOnly, CancellationToken cancellationToken)
+    private async Task LoadContainersAsync(CancellationToken cancellationToken)
     {
         try
         {
             IsLoading = true;
             ErrorMessage = string.Empty;
 
+            int? documentId = SelectedDocument?.Id;
+            SortRequestDto request = BuildContainerRequest(documentId);
             IReadOnlyList<ContainerWithDetailDto> loaded =
-                await _containerService.GetContainersAsync(SelectedDocument?.Id, activeOnly, cancellationToken);
+                await _apiService.GetContainersAsync(request, cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
 
             if (DocumentTypes.Count == 0)
             {
                 IReadOnlyList<DocumentTypeDto> documentTypes =
-                    await _containerService.GetDocumentTypesAsync(cancellationToken);
+                    await _apiService.GetDocumentTypesAsync(cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 foreach (DocumentTypeDto documentType in documentTypes)
                 {
@@ -227,15 +281,30 @@ public sealed class MainViewModel : ViewModelBase
                 }
             }
 
+            int? selectedId = SelectedContainer?.Id;
             Containers.Clear();
             foreach (ContainerWithDetailDto container in loaded)
             {
                 Containers.Add(container);
             }
 
-            RefreshCounters();
-            ContainersView.Refresh();
-            SelectedContainer = ContainersView.Cast<ContainerWithDetailDto>().FirstOrDefault();
+            var visibleContainers = ContainersView.Cast<ContainerWithDetailDto>();
+            SelectedContainer = (selectedId.HasValue
+                ? visibleContainers.FirstOrDefault(container => container.Id == selectedId.Value)
+                : null) ?? visibleContainers.FirstOrDefault();
+
+            if (_refreshCountersPending || _countersDocumentId != documentId)
+            {
+                // Summary cards describe the full stock/document scope, not the current text or status filters.
+                SortRequestDto summaryRequest = BuildContainerRequest(documentId, forCounters: true);
+                var totals = summaryRequest.Filters == request.Filters
+                    ? loaded
+                    : await _apiService.GetContainersAsync(summaryRequest, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                _countersDocumentId = documentId;
+                _refreshCountersPending = false;
+                RefreshCounters(totals);
+            }
         }
         finally
         {
@@ -243,64 +312,55 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
-    private bool MatchesFilters(object item)
+    private SortRequestDto BuildContainerRequest(int? documentId, bool forCounters = false)
     {
-        if (item is not ContainerWithDetailDto container)
+        List<string> filters = [];
+        int? article = !forCounters && int.TryParse(ArticleFilter, out int parsedArticle) ? parsedArticle : null;
+        bool searchByArticle = documentId is null && article.HasValue;
+        if (documentId is null)
         {
-            return false;
+            filters.Add(searchByArticle ? "ActiveOrLastByName==true" : "IsActive==1");
         }
 
-        if (!ShowReservedOnly && container.IsReserved == 1)
+        if (!forCounters)
         {
-            return false;
+            if (!ShowReservedOnly)
+            {
+                // Full issues are inactive but can still carry the reservation flag.
+                filters.Add(searchByArticle ? "(IsReserved|IsActive)==0" : "IsReserved==0");
+            }
+            if (!ShowDefectedOnly)
+            {
+                filters.Add("IsDefected==0");
+            }
+
+            AddTextFilter("Element.Name@=*", ElementFilter);
+            AddTextFilter("NameContains@=*", ContainerNumberFilter);
+            if (article is int number)
+            {
+                filters.Add($"ArticleContains@=*{number.ToString(CultureInfo.InvariantCulture)}");
+            }
+            AddTextFilter("Cell.Name@=*", CellFilter);
+            AddTextFilter("Description@=", DescriptionFilter);
         }
 
-        if (!ShowDefectedOnly && container.IsDefected == 1)
+        if (documentId is int id)
         {
-            return false;
+            filters.Add($"Operation.DocumentId=={id.ToString(CultureInfo.InvariantCulture)}");
+            // The server compares pairs among the rows that survived the preceding filters.
+            filters.Add("HidePairedRemainders==true");
         }
 
-        string containerNumber = ContainerNumberFilter.Trim();
-        if (containerNumber.Length > 0
-            && !Contains(container.Name?.ToString(CultureInfo.InvariantCulture), containerNumber))
-        {
-            return false;
-        }
+        return new SortRequestDto { Sorts = "-Name", Filters = string.Join(",", filters) };
 
-        string article = ArticleFilter.Trim();
-        if (article.Length > 0
-            && !Contains(container.Article?.ToString(CultureInfo.InvariantCulture), article))
+        void AddTextFilter(string expression, string value)
         {
-            return false;
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                filters.Add(expression + value.Trim().Replace(",", @"\,").Replace("|", @"\|"));
+            }
         }
-
-        string element = ElementFilter.Trim();
-        if (element.Length > 0
-            && !Contains(container.ElementName, element))
-        {
-            return false;
-        }
-
-        string cell = CellFilter.Trim();
-        if (cell.Length > 0
-            && !Contains(container.CellName, cell)
-            && !Contains(container.CellAddressName, cell))
-        {
-            return false;
-        }
-
-        string description = DescriptionFilter.Trim();
-        if (description.Length > 0
-            && !Contains(container.Description, description))
-        {
-            return false;
-        }
-
-        return true;
     }
-
-    private static bool Contains(string? value, string query) =>
-        value?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
 
     private bool HasFilters() =>
         !string.IsNullOrWhiteSpace(ContainerNumberFilter)
@@ -338,18 +398,16 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(HasSelectedDocumentType));
-        RefreshFilters();
+        _clearFiltersCommand?.RaiseCanExecuteChanged();
         _ = LoadAsync();
     }
 
-    private void RefreshFilters()
+    private void RefreshCounters(IReadOnlyList<ContainerWithDetailDto> scope)
     {
-        ContainersView.Refresh();
-        _clearFiltersCommand?.RaiseCanExecuteChanged();
-    }
-
-    private void RefreshCounters()
-    {
+        TotalCount = scope.Count;
+        AvailableCount = scope.Count(item => item.IsActive == 1 && item.IsReserved != 1 && item.IsDefected != 1);
+        ReservedCount = scope.Count(item => item.IsActive == 1 && item.IsReserved == 1);
+        DefectedCount = scope.Count(item => item.IsActive == 1 && item.IsDefected == 1);
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(AvailableCount));
         OnPropertyChanged(nameof(ReservedCount));
@@ -382,7 +440,7 @@ public sealed class MainViewModel : ViewModelBase
     private async Task LoadDocumentsAsync(
         int documentTypeId, string nameFilter, CancellationToken cancellationToken)
     {
-        IReadOnlyList<DocumentDto> documents = await _containerService.GetDocumentsAsync(
+        IReadOnlyList<DocumentDto> documents = await _apiService.GetDocumentsAsync(
             documentTypeId, nameFilter, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -419,7 +477,7 @@ public sealed class MainViewModel : ViewModelBase
     {
         try
         {
-            var items = await _containerService.GetHistoryAsync(containerId, cancellationToken);
+            var items = await _apiService.GetHistoryAsync(containerId, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             HistoryGraph = _historyLayout.Build(items.Select(item => new ContainerHistoryViewModel(item)).ToList());
         }
@@ -436,9 +494,94 @@ public sealed class MainViewModel : ViewModelBase
     {
         if (item.DocumentId is int documentId && documentId > 0)
         {
-            string path = await _containerService.DownloadHistoryDocumentAsync(documentId);
+            string path = await _apiService.DownloadHistoryDocumentAsync(documentId);
             using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         }
+    }
+
+    private void OpenPriceEditor()
+    {
+        if (SelectedContainer is not { } target || IsLoading || IsSavingPrice)
+        {
+            return;
+        }
+
+        PriceInput = string.Empty;
+        PriceModeIndex = 0;
+        PriceError = string.Empty;
+        _priceTarget = target;
+        OnPropertyChanged(nameof(IsPriceEditorOpen));
+    }
+
+    private void ClosePriceEditor()
+    {
+        if (_priceTarget is null)
+        {
+            return;
+        }
+
+        _priceTarget = null;
+        PriceError = string.Empty;
+        OnPropertyChanged(nameof(IsPriceEditorOpen));
+    }
+
+    private async Task SavePriceAsync()
+    {
+        if (_priceTarget is not { } target || target.Id != SelectedContainer?.Id)
+        {
+            return;
+        }
+
+        PriceError = string.Empty;
+        string normalized = PriceInput.Trim().Replace(',', '.');
+        if (!decimal.TryParse(normalized, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal price)
+            || price < 0)
+        {
+            PriceError = "Введите неотрицательную цену, например 12,50.";
+            return;
+        }
+
+        if (PriceModeIndex == 1)
+        {
+            if (target.Count <= 0)
+            {
+                PriceError = "Для расчёта цены за штуку количество должно быть больше нуля.";
+                return;
+            }
+
+            price /= target.Count;
+        }
+
+        try
+        {
+            IsSavingPrice = true;
+            await _apiService.EditContainerPriceAsync(new EditContainerPriceDto(target.Id, price));
+            ClosePriceEditor();
+            await LoadAsync();
+        }
+        finally
+        {
+            IsSavingPrice = false;
+        }
+    }
+
+    private void ShowPriceError(string message)
+    {
+        if (IsPriceEditorOpen)
+        {
+            PriceError = message;
+        }
+        else
+        {
+            ShowError(message);
+        }
+    }
+
+    private void RefreshPriceCommands()
+    {
+        _openPriceEditorCommand?.RaiseCanExecuteChanged();
+        _cancelPriceEditCommand?.RaiseCanExecuteChanged();
+        _savePriceCommand?.RaiseCanExecuteChanged();
     }
 
     protected override void OnPropertyChanged(string? propertyName)
@@ -446,6 +589,11 @@ public sealed class MainViewModel : ViewModelBase
         base.OnPropertyChanged(propertyName);
         if (propertyName == nameof(SelectedContainer))
         {
+            if (_priceTarget is not null && _priceTarget.Id != SelectedContainer?.Id)
+            {
+                ClosePriceEditor();
+            }
+            RefreshPriceCommands();
             LoadSelectedContainerHistory();
             OnPropertyChanged(nameof(HistoryStatus));
             return;
@@ -458,14 +606,32 @@ public sealed class MainViewModel : ViewModelBase
 
         switch (propertyName)
         {
+            case nameof(PriceInput):
+            case nameof(PriceModeIndex):
+                PriceError = string.Empty;
+                break;
+            case nameof(PriceError):
+                OnPropertyChanged(nameof(HasPriceError));
+                break;
+            case nameof(IsSavingPrice):
+                OnPropertyChanged(nameof(CanEditPriceInputs));
+                RefreshPriceCommands();
+                break;
+            case nameof(IsPriceEditorOpen):
+                RefreshPriceCommands();
+                break;
             case nameof(ContainerNumberFilter):
             case nameof(ArticleFilter):
             case nameof(ElementFilter):
             case nameof(CellFilter):
             case nameof(DescriptionFilter):
+                _clearFiltersCommand?.RaiseCanExecuteChanged();
+                _ = ScheduleContainerLoad(ContainerSearchDelayMs);
+                break;
             case nameof(ShowReservedOnly):
             case nameof(ShowDefectedOnly):
-                RefreshFilters();
+                _clearFiltersCommand?.RaiseCanExecuteChanged();
+                _ = ScheduleContainerLoad(0);
                 break;
             case nameof(DocumentNameFilter):
                 _ = ScheduleDocumentLoad(250);
@@ -481,6 +647,7 @@ public sealed class MainViewModel : ViewModelBase
                 break;
             case nameof(IsLoading):
                 _refreshCommand?.RaiseCanExecuteChanged();
+                RefreshPriceCommands();
                 break;
             case nameof(ErrorMessage):
                 OnPropertyChanged(nameof(HasError));

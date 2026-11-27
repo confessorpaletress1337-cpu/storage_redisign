@@ -6,7 +6,7 @@ namespace StorageClient.Redesign.ViewModels;
 
 public sealed class LoginViewModel : ViewModelBase
 {
-    private readonly IAuthenticationService _authenticationService;
+    private readonly IApiService _apiService;
     private readonly IAppSettings _settings;
     private readonly IThemeService _themeService;
     private readonly AsyncRelayCommand _signInCommand;
@@ -21,11 +21,11 @@ public sealed class LoginViewModel : ViewModelBase
     private bool? _dialogResult;
 
     public LoginViewModel(
-        IAuthenticationService authenticationService,
+        IApiService apiService,
         IAppSettings settings,
         IThemeService themeService)
     {
-        _authenticationService = authenticationService;
+        _apiService = apiService;
         _settings = settings;
         _themeService = themeService;
 
@@ -138,7 +138,7 @@ public sealed class LoginViewModel : ViewModelBase
         {
             IsBusy = true;
             ErrorMessage = string.Empty;
-            await _authenticationService.SignInAsync(forceAccountSelection);
+            await _apiService.SignInAsync(forceAccountSelection);
             DialogResult = true;
         }
         catch (HttpRequestException exception)

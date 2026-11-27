@@ -17,6 +17,7 @@ public interface IAuthStateService
         string? username,
         string? permission,
         int userId);
+    void UpdateTokens(string accessToken, string? refreshToken, DateTime? accessTokenExpiresAt);
     void SignOut();
 }
 
@@ -38,12 +39,17 @@ public sealed class AuthStateService : IAuthStateService
         string? permission,
         int userId)
     {
-        AccessToken = accessToken;
-        RefreshToken = refreshToken;
-        AccessTokenExpiresAt = accessTokenExpiresAt;
+        UpdateTokens(accessToken, refreshToken, accessTokenExpiresAt);
         Username = username;
         Permission = string.IsNullOrWhiteSpace(permission) ? "Guest" : permission;
         UserId = userId;
+    }
+
+    public void UpdateTokens(string accessToken, string? refreshToken, DateTime? accessTokenExpiresAt)
+    {
+        RefreshToken = refreshToken;
+        AccessTokenExpiresAt = accessTokenExpiresAt;
+        AccessToken = accessToken;
     }
 
     public void SignOut()

@@ -759,6 +759,7 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="52" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="36" />
                         </Grid.RowDefinitions>
@@ -768,11 +769,21 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock VerticalAlignment="Center"
-                                       Text="Отображение"
-                                       FontSize="11"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource StorageMutedTextBrush}" />
+                            <DockPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                <Button DockPanel.Dock="Right"
+                                        Height="32"
+                                        Margin="8,0,0,0"
+                                        Padding="10,0"
+                                        Content="Установить цену"
+                                        Command="{Binding OpenPriceEditorCommand}"
+                                        Style="{StaticResource StorageSecondaryButtonStyle}" />
+                                <TextBlock VerticalAlignment="Center"
+                                           Text="{Binding SelectedContainer.DisplayName, StringFormat=Контейнер №{0}, FallbackValue=Выберите контейнер}"
+                                           TextTrimming="CharacterEllipsis"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource StorageTextBrush}" />
+                            </DockPanel>
                             <StackPanel Grid.Column="1"
                                         Orientation="Horizontal"
                                         VerticalAlignment="Center">
@@ -784,7 +795,60 @@
                             </StackPanel>
                         </Grid>
 
-                        <DataGrid Grid.Row="1"
+                        <Border Grid.Row="1"
+                                Margin="12,0,12,10" Padding="12,8"
+                                CornerRadius="10"
+                                Background="{DynamicResource StorageSurfaceMutedBrush}"
+                                Visibility="{Binding IsPriceEditorOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid IsEnabled="{Binding CanEditPriceInputs}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Margin="0,0,8,0"
+                                                   VerticalAlignment="Center"
+                                                   Text="Цена"
+                                                   Foreground="{DynamicResource StorageTextBrush}" />
+                                        <TextBox Grid.Column="1" Margin="0,0,10,0"
+                                                 MinWidth="60"
+                                                 AutomationProperties.Name="Цена"
+                                                 Text="{Binding PriceInput, UpdateSourceTrigger=PropertyChanged}"
+                                                 Style="{StaticResource FilterTextBoxStyle}" />
+                                        <ComboBox Grid.Column="2"
+                                                  MinWidth="124"
+                                                  AutomationProperties.Name="Режим расчёта цены"
+                                                  SelectedIndex="{Binding PriceModeIndex, Mode=TwoWay}">
+                                            <ComboBoxItem Content="За штуку" />
+                                            <ComboBoxItem Content="За контейнер" />
+                                        </ComboBox>
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" Margin="12,0,0,0" Orientation="Horizontal">
+                                        <Button Height="36" Padding="10,0"
+                                                Content="Отмена"
+                                                Command="{Binding CancelPriceEditCommand}"
+                                                Style="{StaticResource StorageSecondaryButtonStyle}" />
+                                        <Button Height="36" Margin="8,0,0,0" Padding="12,0"
+                                                Content="Сохранить"
+                                                Command="{Binding SavePriceCommand}"
+                                                Style="{StaticResource StoragePrimaryButtonStyle}" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Margin="0,6,0,0"
+                                           Text="{Binding PriceError}"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource StorageDangerBrush}"
+                                           Visibility="{Binding HasPriceError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            </StackPanel>
+                        </Border>
+
+                        <DataGrid Grid.Row="2"
                                   ItemsSource="{Binding ContainersView}"
                                   SelectedItem="{Binding SelectedContainer}"
                                   CellStyle="{StaticResource ContainerGridCellStyle}"
@@ -848,7 +912,7 @@
                             </DataGrid.Columns>
                         </DataGrid>
 
-                        <Grid Grid.Row="2" Margin="14,0">
+                        <Grid Grid.Row="3" Margin="14,0">
                             <TextBlock VerticalAlignment="Center"
                                        Text="{Binding ContainersView.Count, StringFormat=Показано: {0}}"
                                        FontSize="10"

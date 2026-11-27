@@ -71,8 +71,7 @@ public partial class App : Application
         services.AddSingleton<IAppSettings, AppSettings>();
         services.AddSingleton<IAuthStateService, AuthStateService>();
         services.AddSingleton<IThemeService, ThemeService>();
-        services.AddSingleton<IAuthenticationService, OidcAuthenticationService>();
-        services.AddSingleton<IContainerService, ContainerService>();
+        services.AddSingleton<IApiService, ApiService>();
         services.AddSingleton<IContainerHistoryGraphLayoutService, ContainerHistoryGraphLayoutService>();
         services.AddSingleton<ITaskExecutionService, TaskExecutionService>();
         services.AddSingleton<ICommandFactory, CommandFactory>();

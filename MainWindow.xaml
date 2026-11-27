@@ -531,7 +531,7 @@
                                      IsEnabled="{Binding HasSelectedDocumentType}"
                                      Style="{StaticResource FilterTextBoxStyle}" />
                             <ListBox Margin="0,7,0,0"
-                                     MaxHeight="112"
+                                     MaxHeight="320"
                                      ItemsSource="{Binding Documents}"
                                      SelectedItem="{Binding SelectedDocument}"
                                      DisplayMemberPath="Name"

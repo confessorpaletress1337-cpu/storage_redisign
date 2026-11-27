@@ -197,7 +197,7 @@ public sealed class MainViewModel : ViewModelBase
     public int ReservedCount => Containers.Count(item => item.IsActive == 1 && item.IsReserved == 1);
     public int DefectedCount => Containers.Count(item => item.IsActive == 1 && item.IsDefected == 1);
 
-    public Task LoadInitialAsync() => ScheduleContainerLoad(activeOnly: false);
+    public Task LoadInitialAsync() => LoadAsync();
 
     public Task LoadAsync() => ScheduleContainerLoad(activeOnly: true);
 

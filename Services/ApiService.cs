@@ -21,6 +21,8 @@ public interface IApiService
         CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ContainerHistoryDto>> GetHistoryAsync(
         int containerId, CancellationToken cancellationToken = default);
+    Task<ElementPropertiesDto> GetElementPropertiesAsync(
+        int elementId, CancellationToken cancellationToken = default);
     Task<string> DownloadHistoryDocumentAsync(int documentId, CancellationToken cancellationToken = default);
     Task EditContainerPriceAsync(EditContainerPriceDto price, CancellationToken cancellationToken = default);
 }
@@ -80,6 +82,15 @@ public sealed class ApiService : IApiService, IDisposable
         using HttpResponseMessage response = await SendAsync(
             () => new(HttpMethod.Get, $"api/Container/History?containerId={containerId}"), cancellationToken);
         return await ReadJsonAsync<List<ContainerHistoryDto>>(response, cancellationToken);
+    }
+
+    public async Task<ElementPropertiesDto> GetElementPropertiesAsync(
+        int elementId, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await SendAsync(
+            () => new(HttpMethod.Get, $"api/ElementSubtypePropertyHasElement/{elementId}/properties"),
+            cancellationToken);
+        return await ReadJsonAsync<ElementPropertiesDto>(response, cancellationToken);
     }
 
     public async Task<string> DownloadHistoryDocumentAsync(

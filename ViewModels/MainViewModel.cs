@@ -14,6 +14,7 @@ public sealed class MainViewModel : ViewModelBase
     private const string ContainerLoadKey = "main-containers";
     private const string DocumentSearchKey = "main-documents";
     private const string HistoryLoadKey = "main-container-history";
+    private const string ElementPropertiesLoadKey = "main-element-properties";
     private const string ContainerLoadOperation = "Загрузка контейнеров";
     private const int ContainerSearchDelayMs = 500;
 
@@ -40,6 +41,9 @@ public sealed class MainViewModel : ViewModelBase
     private ContainerHistoryGraphViewModel _historyGraph = ContainerHistoryGraphViewModel.Empty;
     private bool _isHistoryLoading;
     private string _historyError = string.Empty;
+    private ElementPropertiesDto? _elementProperties;
+    private bool _isElementPropertiesLoading;
+    private string _elementPropertiesError = string.Empty;
     private string _containerNumberFilter = string.Empty;
     private string _articleFilter = string.Empty;
     private string _elementFilter = string.Empty;
@@ -164,6 +168,50 @@ public sealed class MainViewModel : ViewModelBase
         : !string.IsNullOrEmpty(HistoryError) ? HistoryError
         : SelectedContainer is null ? "Выберите контейнер"
         : HasHistory ? string.Empty : "Нет записей в истории";
+
+    public ElementPropertiesDto? ElementProperties
+    {
+        get => _elementProperties;
+        private set => Set(ref _elementProperties, value);
+    }
+
+    public bool IsElementPropertiesLoading
+    {
+        get => _isElementPropertiesLoading;
+        private set => Set(ref _isElementPropertiesLoading, value);
+    }
+
+    public string ElementPropertiesError
+    {
+        get => _elementPropertiesError;
+        private set => Set(ref _elementPropertiesError, value);
+    }
+
+    public string ElementSubtypeDisplay => !string.IsNullOrWhiteSpace(ElementProperties?.ElementSubtypeName)
+        ? ElementProperties.ElementSubtypeName
+        : SelectedContainer?.ElementSubtype ?? "—";
+
+    public string ElementPropertiesText
+    {
+        get
+        {
+            if (IsElementPropertiesLoading)
+                return "Загрузка характеристик…";
+            if (!string.IsNullOrEmpty(ElementPropertiesError))
+                return ElementPropertiesError;
+            if (SelectedContainer is null)
+                return "Выберите контейнер";
+
+            string? properties = ElementProperties?.FormattedText?.Trim();
+            string? description = ElementProperties?.ElementDescription?.Trim();
+            if (string.IsNullOrEmpty(description))
+                return string.IsNullOrEmpty(properties) ? "Характеристики не указаны" : properties;
+
+            return string.IsNullOrEmpty(properties)
+                ? $"Описание элемента: {description}"
+                : $"{properties}\n\nОписание элемента: {description}";
+        }
+    }
 
     public string ContainerNumberFilter
     {
@@ -490,6 +538,39 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
+    private void LoadSelectedElementProperties()
+    {
+        int elementId = SelectedContainer?.ElementId ?? 0;
+        _taskExecutionService.CancelDebounce(ElementPropertiesLoadKey);
+        IsElementPropertiesLoading = elementId > 0;
+        ElementProperties = null;
+        ElementPropertiesError = string.Empty;
+
+        if (elementId > 0)
+        {
+            _ = _taskExecutionService.ExecuteWithDebounceAsync(
+                ElementPropertiesLoadKey, token => LoadElementPropertiesAsync(elementId, token),
+                200, "Загрузка характеристик", message => ElementPropertiesError = message);
+        }
+    }
+
+    private async Task LoadElementPropertiesAsync(int elementId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var properties = await _apiService.GetElementPropertiesAsync(elementId, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            ElementProperties = properties;
+        }
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                IsElementPropertiesLoading = false;
+            }
+        }
+    }
+
     private async Task OpenHistoryDocumentAsync(ContainerHistoryViewModel item)
     {
         if (item.DocumentId is int documentId && documentId > 0)
@@ -595,7 +676,10 @@ public sealed class MainViewModel : ViewModelBase
             }
             RefreshPriceCommands();
             LoadSelectedContainerHistory();
+            LoadSelectedElementProperties();
             OnPropertyChanged(nameof(HistoryStatus));
+            OnPropertyChanged(nameof(ElementPropertiesText));
+            OnPropertyChanged(nameof(ElementSubtypeDisplay));
             return;
         }
 
@@ -659,6 +743,14 @@ public sealed class MainViewModel : ViewModelBase
             case nameof(IsHistoryLoading):
             case nameof(HistoryError):
                 OnPropertyChanged(nameof(HistoryStatus));
+                break;
+            case nameof(ElementProperties):
+                OnPropertyChanged(nameof(ElementSubtypeDisplay));
+                OnPropertyChanged(nameof(ElementPropertiesText));
+                break;
+            case nameof(IsElementPropertiesLoading):
+            case nameof(ElementPropertiesError):
+                OnPropertyChanged(nameof(ElementPropertiesText));
                 break;
         }
     }

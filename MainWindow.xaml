@@ -1040,30 +1040,7 @@
                                     </StackPanel>
                                 </Border>
 
-                                <TextBlock Margin="0,20,0,12"
-                                           Text="РАЗМЕЩЕНИЕ"
-                                           FontSize="9"
-                                           FontWeight="Bold"
-                                           Foreground="{DynamicResource StorageMutedTextBrush}" />
-
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,8,0">
-                                        <TextBlock Text="Ячейка" Style="{StaticResource DetailLabelStyle}" />
-                                        <TextBlock Text="{Binding SelectedContainer.CellName, TargetNullValue=—}" Style="{StaticResource DetailValueStyle}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                                        <TextBlock Text="Адрес" Style="{StaticResource DetailLabelStyle}" />
-                                        <TextBlock Text="{Binding SelectedContainer.CellAddressName, TargetNullValue=—}" Style="{StaticResource DetailValueStyle}" />
-                                    </StackPanel>
-                                </Grid>
-
-                                <Separator Margin="0,18" Background="{DynamicResource StorageOutlineBrush}" />
-
-                                <TextBlock Text="ПАРАМЕТРЫ"
+                                <TextBlock Margin="0,20,0,0" Text="ПАРАМЕТРЫ КОНТЕЙНЕРА"
                                            FontSize="9"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource StorageMutedTextBrush}" />
@@ -1083,20 +1060,11 @@
                                 <Grid Margin="0,16,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,8,0">
-                                        <TextBlock Text="Тип элемента" Style="{StaticResource DetailLabelStyle}" />
-                                        <TextBlock Text="{Binding SelectedContainer.ElementType, TargetNullValue=—}" Style="{StaticResource DetailValueStyle}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                                        <TextBlock Text="Подтип" Style="{StaticResource DetailLabelStyle}" />
-                                        <TextBlock Text="{Binding SelectedContainer.ElementSubtype, TargetNullValue=—}" Style="{StaticResource DetailValueStyle}" />
-                                    </StackPanel>
-                                </Grid>
-
-                                <Grid Margin="0,16,0,0">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,8,0">
                                         <TextBlock Text="Упаковка" Style="{StaticResource DetailLabelStyle}" />
                                         <TextBlock Text="{Binding SelectedContainer.PackageTypeName, TargetNullValue=—}" Style="{StaticResource DetailValueStyle}" />
+                                        <TextBlock Margin="0,8,0,0" Text="Шаг упаковки" Style="{StaticResource DetailLabelStyle}" />
+                                        <TextBlock Text="{Binding SelectedContainer.PackageStep, StringFormat={}{0:0.###}, TargetNullValue=—, FallbackValue=—}"
+                                                   Style="{StaticResource DetailValueStyle}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="8,0,0,0">
                                         <TextBlock Text="Цена" Style="{StaticResource DetailLabelStyle}" />
@@ -1106,7 +1074,35 @@
 
                                 <Separator Margin="0,18" Background="{DynamicResource StorageOutlineBrush}" />
 
-                                <TextBlock Text="Описание" Style="{StaticResource DetailLabelStyle}" />
+                                <TextBlock Text="ЭЛЕМЕНТ"
+                                           FontSize="9"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource StorageMutedTextBrush}" />
+
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="Тип элемента" Style="{StaticResource DetailLabelStyle}" />
+                                        <TextBlock Text="{Binding SelectedContainer.ElementType, TargetNullValue=—, FallbackValue=—}"
+                                                   Style="{StaticResource DetailValueStyle}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                        <TextBlock Text="Подтип" Style="{StaticResource DetailLabelStyle}" />
+                                        <TextBlock Text="{Binding ElementSubtypeDisplay}" Style="{StaticResource DetailValueStyle}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Margin="0,12,0,0" Text="Характеристики" Style="{StaticResource DetailLabelStyle}" />
+                                <TextBlock Margin="0,6,0,0"
+                                           Text="{Binding ElementPropertiesText}"
+                                           TextWrapping="Wrap"
+                                           FontSize="12"
+                                           LineHeight="18"
+                                           Foreground="{DynamicResource StorageTextBrush}" />
+
+                                <Separator Margin="0,18" Background="{DynamicResource StorageOutlineBrush}" />
+
+                                <TextBlock Text="Описание контейнера" Style="{StaticResource DetailLabelStyle}" />
                                 <TextBlock Margin="0,7,0,0"
                                            MinHeight="42"
                                            Text="{Binding SelectedContainer.Description, TargetNullValue=Описание отсутствует}"

@@ -24,7 +24,7 @@ public interface IApiService
         int containerId, CancellationToken cancellationToken = default);
     Task<ElementPropertiesDto> GetElementPropertiesAsync(
         int elementId, CancellationToken cancellationToken = default);
-    Task<string> DownloadHistoryDocumentAsync(int documentId, CancellationToken cancellationToken = default);
+    Task<string> DownloadDocumentAsync(int documentId, CancellationToken cancellationToken = default);
     Task EditContainerPriceAsync(EditContainerPriceDto price, CancellationToken cancellationToken = default);
     Task ApplyContainerOperationAsync(ContainerDocumentOperation operation, int containerId, int? count,
         ContainerOperationDocument document, CancellationToken cancellationToken = default);
@@ -104,7 +104,7 @@ public sealed class ApiService : IApiService, IDisposable
         return await ReadJsonAsync<ElementPropertiesDto>(response, cancellationToken);
     }
 
-    public async Task<string> DownloadHistoryDocumentAsync(
+    public async Task<string> DownloadDocumentAsync(
         int documentId, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await SendAsync(
@@ -139,7 +139,7 @@ public sealed class ApiService : IApiService, IDisposable
             throw new InvalidDataException("Формат документа не поддерживается.");
         }
 
-        string folder = Directory.CreateTempSubdirectory("storage-history-").FullName;
+        string folder = Directory.CreateTempSubdirectory("storage-document-").FullName;
         string path = Path.Combine(folder, $"Документ-{documentId}{extension}");
         await using FileStream file = File.Create(path);
         await response.Content.CopyToAsync(file, cancellationToken);

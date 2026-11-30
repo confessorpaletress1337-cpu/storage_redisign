@@ -532,6 +532,7 @@
                                      Style="{StaticResource FilterTextBoxStyle}" />
                             <ListBox Margin="0,7,0,0"
                                      MaxHeight="320"
+                                     PreviewMouseLeftButtonDown="OnDocumentListMouseLeftButtonDown"
                                      ItemsSource="{Binding Documents}"
                                      SelectedItem="{Binding SelectedDocument}"
                                      DisplayMemberPath="Name"
@@ -569,7 +570,7 @@
                         </StackPanel>
                     </Button>
 
-                    <Button Style="{StaticResource SidebarItemStyle}">
+                    <Button Style="{StaticResource SidebarItemStyle}" Command="{Binding ExportExcelCommand}">
                         <StackPanel Orientation="Horizontal">
                             <materialDesign:PackIcon Width="20" Height="20" Kind="MicrosoftExcel" />
                             <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="Экспорт в Excel" />

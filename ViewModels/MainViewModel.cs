@@ -27,10 +27,13 @@ public sealed class MainViewModel : ViewModelBase
     private readonly ICommandFactory _commandFactory;
     private readonly IContainerHistoryGraphLayoutService _historyLayout;
     private readonly IContainerDialogService _containerDialogs;
+    private readonly IExcelExportService _excelExportService;
     private AsyncRelayCommand? _refreshCommand;
     private RelayCommand? _clearFiltersCommand;
     private RelayCommand? _toggleThemeCommand;
     private AsyncRelayCommand? _openHistoryDocumentCommand;
+    private AsyncRelayCommand? _openFilteredDocumentCommand;
+    private AsyncRelayCommand? _exportExcelCommand;
     private RelayCommand? _openPriceEditorCommand;
     private RelayCommand? _copyElementNameCommand;
     private RelayCommand? _cancelPriceEditCommand;
@@ -76,7 +79,8 @@ public sealed class MainViewModel : ViewModelBase
         ITaskExecutionService taskExecutionService,
         ICommandFactory commandFactory,
         IContainerHistoryGraphLayoutService historyLayout,
-        IContainerDialogService containerDialogs)
+        IContainerDialogService containerDialogs,
+        IExcelExportService excelExportService)
     {
         _apiService = apiService;
         _authState = authState;
@@ -85,6 +89,7 @@ public sealed class MainViewModel : ViewModelBase
         _commandFactory = commandFactory;
         _historyLayout = historyLayout;
         _containerDialogs = containerDialogs;
+        _excelExportService = excelExportService;
 
         ContainersView = CollectionViewSource.GetDefaultView(Containers);
     }
@@ -106,6 +111,14 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand OpenHistoryDocumentCommand => _openHistoryDocumentCommand ??=
         _commandFactory.CreateCommand<ContainerHistoryViewModel>(
             OpenHistoryDocumentAsync, "Открытие документа из истории", ShowError, item => item.HasDocument);
+
+    public ICommand OpenFilteredDocumentCommand => _openFilteredDocumentCommand ??=
+        _commandFactory.CreateCommand<DocumentDto>(
+            document => OpenDocumentAsync(document.Id), "Открытие документа", ShowError, document => document.Id > 0);
+
+    public ICommand ExportExcelCommand => _exportExcelCommand ??=
+        _commandFactory.CreateCommand(ExportExcelAsync, "Экспорт в Excel", ShowError,
+            () => !IsLoading && !ContainersView.IsEmpty);
 
     public ICommand OpenPriceEditorCommand => _openPriceEditorCommand ??=
         _commandFactory.CreateCommand(OpenPriceEditor, () => SelectedContainer is not null && CanStartContainerAction);
@@ -620,14 +633,17 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
-    private async Task OpenHistoryDocumentAsync(ContainerHistoryViewModel item)
+    private Task OpenHistoryDocumentAsync(ContainerHistoryViewModel item) =>
+        item.DocumentId is int documentId && documentId > 0 ? OpenDocumentAsync(documentId) : Task.CompletedTask;
+
+    private async Task OpenDocumentAsync(int documentId)
     {
-        if (item.DocumentId is int documentId && documentId > 0)
-        {
-            string path = await _apiService.DownloadHistoryDocumentAsync(documentId);
-            using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-        }
+        string path = await _apiService.DownloadDocumentAsync(documentId);
+        using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     }
+
+    private Task ExportExcelAsync() =>
+        _excelExportService.ExportContainersToExcelAsync(ContainersView.Cast<ContainerWithDetailDto>().ToArray());
 
     private bool CanCopyElementName() =>
         CanStartContainerAction && SelectedContainer is { IsActive: 1 } container
@@ -833,6 +849,7 @@ public sealed class MainViewModel : ViewModelBase
                 break;
             case nameof(IsLoading):
                 _refreshCommand?.RaiseCanExecuteChanged();
+                _exportExcelCommand?.RaiseCanExecuteChanged();
                 RefreshContainerActionCommands();
                 break;
             case nameof(ErrorMessage):

@@ -4,6 +4,8 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Data;
 using System.Windows.Input;
 
@@ -24,19 +26,26 @@ public sealed class MainViewModel : ViewModelBase
     private readonly ITaskExecutionService _taskExecutionService;
     private readonly ICommandFactory _commandFactory;
     private readonly IContainerHistoryGraphLayoutService _historyLayout;
+    private readonly IContainerDialogService _containerDialogs;
     private AsyncRelayCommand? _refreshCommand;
     private RelayCommand? _clearFiltersCommand;
     private RelayCommand? _toggleThemeCommand;
     private AsyncRelayCommand? _openHistoryDocumentCommand;
     private RelayCommand? _openPriceEditorCommand;
+    private RelayCommand? _copyElementNameCommand;
     private RelayCommand? _cancelPriceEditCommand;
     private AsyncRelayCommand? _savePriceCommand;
+    private AsyncRelayCommand? _reserveContainerCommand;
+    private AsyncRelayCommand? _issueContainerCommand;
+    private AsyncRelayCommand? _cancelReservationCommand;
+    private AsyncRelayCommand? _editContainerCommand;
 
     private ContainerWithDetailDto? _selectedContainer;
     private ContainerWithDetailDto? _priceTarget;
     private string _priceInput = string.Empty;
     private int _priceModeIndex;
     private bool _isSavingPrice;
+    private bool _isRunningContainerAction;
     private string _priceError = string.Empty;
     private ContainerHistoryGraphViewModel _historyGraph = ContainerHistoryGraphViewModel.Empty;
     private bool _isHistoryLoading;
@@ -66,7 +75,8 @@ public sealed class MainViewModel : ViewModelBase
         IThemeService themeService,
         ITaskExecutionService taskExecutionService,
         ICommandFactory commandFactory,
-        IContainerHistoryGraphLayoutService historyLayout)
+        IContainerHistoryGraphLayoutService historyLayout,
+        IContainerDialogService containerDialogs)
     {
         _apiService = apiService;
         _authState = authState;
@@ -74,6 +84,7 @@ public sealed class MainViewModel : ViewModelBase
         _taskExecutionService = taskExecutionService;
         _commandFactory = commandFactory;
         _historyLayout = historyLayout;
+        _containerDialogs = containerDialogs;
 
         ContainersView = CollectionViewSource.GetDefaultView(Containers);
     }
@@ -97,7 +108,10 @@ public sealed class MainViewModel : ViewModelBase
             OpenHistoryDocumentAsync, "Открытие документа из истории", ShowError, item => item.HasDocument);
 
     public ICommand OpenPriceEditorCommand => _openPriceEditorCommand ??=
-        _commandFactory.CreateCommand(OpenPriceEditor, () => SelectedContainer is not null && !IsLoading && !IsSavingPrice && !IsPriceEditorOpen);
+        _commandFactory.CreateCommand(OpenPriceEditor, () => SelectedContainer is not null && CanStartContainerAction);
+
+    public ICommand CopyElementNameCommand => _copyElementNameCommand ??=
+        _commandFactory.CreateCommand(CopyElementName, CanCopyElementName);
 
     public ICommand CancelPriceEditCommand => _cancelPriceEditCommand ??=
         _commandFactory.CreateCommand(ClosePriceEditor, () => IsPriceEditorOpen && !IsSavingPrice);
@@ -105,6 +119,31 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand SavePriceCommand => _savePriceCommand ??=
         _commandFactory.CreateCommand(SavePriceAsync, "Установка цены", ShowPriceError,
             () => IsPriceEditorOpen && !IsLoading && !IsSavingPrice);
+
+    public ICommand ReserveContainerCommand => _reserveContainerCommand ??=
+        _commandFactory.CreateCommand(() => RunDocumentOperationAsync(ContainerDocumentOperation.Reserve),
+            "Резервирование", ShowError, () => CanStartContainerAction && CanReserveSelectedContainer);
+
+    public ICommand IssueContainerCommand => _issueContainerCommand ??=
+        _commandFactory.CreateCommand(() => RunDocumentOperationAsync(ContainerDocumentOperation.Issue),
+            "Выдача", ShowError, () => CanStartContainerAction && IsSelectedContainerActive);
+
+    public ICommand CancelReservationCommand => _cancelReservationCommand ??=
+        _commandFactory.CreateCommand(() => RunDocumentOperationAsync(ContainerDocumentOperation.CancelReservation),
+            "Отмена резервирования", ShowError, () => CanStartContainerAction && CanCancelSelectedReservation);
+
+    public ICommand EditContainerCommand => _editContainerCommand ??=
+        _commandFactory.CreateCommand(() => RunContainerActionAsync(_containerDialogs.ShowEdit),
+            "Редактирование контейнера", ShowError, () => CanStartContainerAction && CanEditSelectedContainer);
+
+    public bool IsSelectedContainerActive => SelectedContainer is { IsActive: 1 };
+    public bool CanReserveSelectedContainer => SelectedContainer is { IsActive: 1, IsReserved: 0 };
+    public bool CanCancelSelectedReservation => SelectedContainer is { IsActive: 1, IsReserved: 1 };
+    public bool CanEditSelectedContainer => SelectedContainer is { IsActive: 1, ParentId: null } container
+        && !Containers.Any(row => row.ParentId == container.Id);
+
+    private bool CanStartContainerAction =>
+        !IsLoading && !IsSavingPrice && !IsPriceEditorOpen && !_isRunningContainerAction;
 
     public string Username => _authState.Username ?? "Пользователь";
     public string Permission => _authState.Permission;
@@ -164,8 +203,7 @@ public sealed class MainViewModel : ViewModelBase
 
     public bool HasHistory => HistoryGraph.SourceItems.Count > 0;
 
-    public string HistoryStatus => IsHistoryLoading ? "Загрузка истории…"
-        : !string.IsNullOrEmpty(HistoryError) ? HistoryError
+    public string HistoryStatus => !string.IsNullOrEmpty(HistoryError) ? HistoryError
         : SelectedContainer is null ? "Выберите контейнер"
         : HasHistory ? string.Empty : "Нет записей в истории";
 
@@ -295,16 +333,19 @@ public sealed class MainViewModel : ViewModelBase
 
     public Task LoadInitialAsync() => LoadAsync();
 
-    public Task LoadAsync()
+    public Task LoadAsync() => ReloadContainersAsync();
+
+    private Task ReloadContainersAsync(ContainerWithDetailDto? changedContainer = null)
     {
         _refreshCountersPending = true;
-        return ScheduleContainerLoad(0);
+        return ScheduleContainerLoad(0, changedContainer);
     }
 
-    private Task ScheduleContainerLoad(int delayMs) => _taskExecutionService.ExecuteWithDebounceAsync(
-        ContainerLoadKey, LoadContainersAsync, delayMs, ContainerLoadOperation, ShowError);
+    private Task ScheduleContainerLoad(int delayMs, ContainerWithDetailDto? changedContainer = null) =>
+        _taskExecutionService.ExecuteWithDebounceAsync(
+            ContainerLoadKey, token => LoadContainersAsync(token, changedContainer), delayMs, ContainerLoadOperation, ShowError);
 
-    private async Task LoadContainersAsync(CancellationToken cancellationToken)
+    private async Task LoadContainersAsync(CancellationToken cancellationToken, ContainerWithDetailDto? changedContainer)
     {
         try
         {
@@ -337,7 +378,15 @@ public sealed class MainViewModel : ViewModelBase
             }
 
             var visibleContainers = ContainersView.Cast<ContainerWithDetailDto>();
-            SelectedContainer = (selectedId.HasValue
+            ContainerWithDetailDto? resultRow = null;
+            if (changedContainer is { Name: int name })
+            {
+                resultRow = loaded.Where(row => row.Name == name && row.IsActive == 1)
+                    .OrderBy(row => row.IsReserved != changedContainer.IsReserved)
+                    .ThenByDescending(row => row.Id)
+                    .FirstOrDefault();
+            }
+            SelectedContainer = resultRow ?? (selectedId.HasValue
                 ? visibleContainers.FirstOrDefault(container => container.Id == selectedId.Value)
                 : null) ?? visibleContainers.FirstOrDefault();
 
@@ -580,9 +629,30 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
+    private bool CanCopyElementName() =>
+        CanStartContainerAction && SelectedContainer is { IsActive: 1 } container
+        && !string.IsNullOrWhiteSpace(container.ElementName);
+
+    private void CopyElementName()
+    {
+        if (!CanCopyElementName() || SelectedContainer?.ElementName is not { } name)
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(name);
+        }
+        catch (ExternalException)
+        {
+            ShowError("Не удалось скопировать название элемента. Попробуйте ещё раз.");
+        }
+    }
+
     private void OpenPriceEditor()
     {
-        if (SelectedContainer is not { } target || IsLoading || IsSavingPrice)
+        if (SelectedContainer is not { } target || !CanStartContainerAction)
         {
             return;
         }
@@ -592,6 +662,29 @@ public sealed class MainViewModel : ViewModelBase
         PriceError = string.Empty;
         _priceTarget = target;
         OnPropertyChanged(nameof(IsPriceEditorOpen));
+    }
+
+    private Task RunDocumentOperationAsync(ContainerDocumentOperation operation) =>
+        RunContainerActionAsync(container => _containerDialogs.ShowDocument(container, operation));
+
+    private async Task RunContainerActionAsync(Func<ContainerWithDetailDto, bool> showDialog)
+    {
+        if (!CanStartContainerAction || SelectedContainer is not { IsActive: 1 } target) return;
+
+        _isRunningContainerAction = true;
+        try
+        {
+            RefreshContainerActionCommands();
+            if (showDialog(target))
+            {
+                await ReloadContainersAsync(target);
+            }
+        }
+        finally
+        {
+            _isRunningContainerAction = false;
+            RefreshContainerActionCommands();
+        }
     }
 
     private void ClosePriceEditor()
@@ -658,11 +751,16 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
-    private void RefreshPriceCommands()
+    private void RefreshContainerActionCommands()
     {
         _openPriceEditorCommand?.RaiseCanExecuteChanged();
+        _copyElementNameCommand?.RaiseCanExecuteChanged();
         _cancelPriceEditCommand?.RaiseCanExecuteChanged();
         _savePriceCommand?.RaiseCanExecuteChanged();
+        _reserveContainerCommand?.RaiseCanExecuteChanged();
+        _issueContainerCommand?.RaiseCanExecuteChanged();
+        _cancelReservationCommand?.RaiseCanExecuteChanged();
+        _editContainerCommand?.RaiseCanExecuteChanged();
     }
 
     protected override void OnPropertyChanged(string? propertyName)
@@ -674,7 +772,11 @@ public sealed class MainViewModel : ViewModelBase
             {
                 ClosePriceEditor();
             }
-            RefreshPriceCommands();
+            OnPropertyChanged(nameof(IsSelectedContainerActive));
+            OnPropertyChanged(nameof(CanReserveSelectedContainer));
+            OnPropertyChanged(nameof(CanCancelSelectedReservation));
+            OnPropertyChanged(nameof(CanEditSelectedContainer));
+            RefreshContainerActionCommands();
             LoadSelectedContainerHistory();
             LoadSelectedElementProperties();
             OnPropertyChanged(nameof(HistoryStatus));
@@ -699,10 +801,10 @@ public sealed class MainViewModel : ViewModelBase
                 break;
             case nameof(IsSavingPrice):
                 OnPropertyChanged(nameof(CanEditPriceInputs));
-                RefreshPriceCommands();
+                RefreshContainerActionCommands();
                 break;
             case nameof(IsPriceEditorOpen):
-                RefreshPriceCommands();
+                RefreshContainerActionCommands();
                 break;
             case nameof(ContainerNumberFilter):
             case nameof(ArticleFilter):
@@ -731,7 +833,7 @@ public sealed class MainViewModel : ViewModelBase
                 break;
             case nameof(IsLoading):
                 _refreshCommand?.RaiseCanExecuteChanged();
-                RefreshPriceCommands();
+                RefreshContainerActionCommands();
                 break;
             case nameof(ErrorMessage):
                 OnPropertyChanged(nameof(HasError));
@@ -740,7 +842,6 @@ public sealed class MainViewModel : ViewModelBase
                 OnPropertyChanged(nameof(HasHistory));
                 OnPropertyChanged(nameof(HistoryStatus));
                 break;
-            case nameof(IsHistoryLoading):
             case nameof(HistoryError):
                 OnPropertyChanged(nameof(HistoryStatus));
                 break;

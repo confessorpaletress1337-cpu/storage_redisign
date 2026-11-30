@@ -759,7 +759,6 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="52" />
-                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="36" />
                         </Grid.RowDefinitions>
@@ -769,21 +768,13 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <DockPanel Margin="0,0,12,0" VerticalAlignment="Center">
-                                <Button DockPanel.Dock="Right"
-                                        Height="32"
-                                        Margin="8,0,0,0"
-                                        Padding="10,0"
-                                        Content="Установить цену"
-                                        Command="{Binding OpenPriceEditorCommand}"
-                                        Style="{StaticResource StorageSecondaryButtonStyle}" />
-                                <TextBlock VerticalAlignment="Center"
-                                           Text="{Binding SelectedContainer.DisplayName, StringFormat=Контейнер №{0}, FallbackValue=Выберите контейнер}"
-                                           TextTrimming="CharacterEllipsis"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource StorageTextBrush}" />
-                            </DockPanel>
+                            <TextBlock Margin="0,0,12,0"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding SelectedContainer.DisplayName, StringFormat=Контейнер №{0}, FallbackValue=Выберите контейнер}"
+                                       TextTrimming="CharacterEllipsis"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource StorageTextBrush}" />
                             <StackPanel Grid.Column="1"
                                         Orientation="Horizontal"
                                         VerticalAlignment="Center">
@@ -795,60 +786,7 @@
                             </StackPanel>
                         </Grid>
 
-                        <Border Grid.Row="1"
-                                Margin="12,0,12,10" Padding="12,8"
-                                CornerRadius="10"
-                                Background="{DynamicResource StorageSurfaceMutedBrush}"
-                                Visibility="{Binding IsPriceEditorOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Grid IsEnabled="{Binding CanEditPriceInputs}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Margin="0,0,8,0"
-                                                   VerticalAlignment="Center"
-                                                   Text="Цена"
-                                                   Foreground="{DynamicResource StorageTextBrush}" />
-                                        <TextBox Grid.Column="1" Margin="0,0,10,0"
-                                                 MinWidth="60"
-                                                 AutomationProperties.Name="Цена"
-                                                 Text="{Binding PriceInput, UpdateSourceTrigger=PropertyChanged}"
-                                                 Style="{StaticResource FilterTextBoxStyle}" />
-                                        <ComboBox Grid.Column="2"
-                                                  MinWidth="124"
-                                                  AutomationProperties.Name="Режим расчёта цены"
-                                                  SelectedIndex="{Binding PriceModeIndex, Mode=TwoWay}">
-                                            <ComboBoxItem Content="За штуку" />
-                                            <ComboBoxItem Content="За контейнер" />
-                                        </ComboBox>
-                                    </Grid>
-                                    <StackPanel Grid.Column="1" Margin="12,0,0,0" Orientation="Horizontal">
-                                        <Button Height="36" Padding="10,0"
-                                                Content="Отмена"
-                                                Command="{Binding CancelPriceEditCommand}"
-                                                Style="{StaticResource StorageSecondaryButtonStyle}" />
-                                        <Button Height="36" Margin="8,0,0,0" Padding="12,0"
-                                                Content="Сохранить"
-                                                Command="{Binding SavePriceCommand}"
-                                                Style="{StaticResource StoragePrimaryButtonStyle}" />
-                                    </StackPanel>
-                                </Grid>
-                                <TextBlock Margin="0,6,0,0"
-                                           Text="{Binding PriceError}"
-                                           TextWrapping="Wrap"
-                                           Foreground="{DynamicResource StorageDangerBrush}"
-                                           Visibility="{Binding HasPriceError, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                            </StackPanel>
-                        </Border>
-
-                        <DataGrid Grid.Row="2"
+                        <DataGrid Grid.Row="1"
                                   ItemsSource="{Binding ContainersView}"
                                   SelectedItem="{Binding SelectedContainer}"
                                   CellStyle="{StaticResource ContainerGridCellStyle}"
@@ -912,7 +850,7 @@
                             </DataGrid.Columns>
                         </DataGrid>
 
-                        <Grid Grid.Row="3" Margin="14,0">
+                        <Grid Grid.Row="2" Margin="14,0">
                             <TextBlock VerticalAlignment="Center"
                                        Text="{Binding ContainersView.Count, StringFormat=Показано: {0}}"
                                        FontSize="10"
@@ -939,29 +877,47 @@
                     </Grid.RowDefinitions>
 
                     <GroupBox Header="История контейнера" Style="{StaticResource RightPanelGroupBoxStyle}">
-                        <Grid>
-                            <TextBlock Margin="0,4,0,0"
-                                       Text="{Binding HistoryStatus}"
-                                       TextWrapping="Wrap"
-                                       Foreground="{DynamicResource StorageMutedTextBrush}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasHistory}" Value="True">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <TabControl Visibility="{Binding HasHistory, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <TabItem Header="Схема">
+                        <TabControl>
+                            <TabControl.Resources>
+                                <DataTemplate x:Key="HistoryStatusTemplate">
+                                    <Grid IsHitTestVisible="False">
+                                        <TextBlock x:Name="StatusText"
+                                                   Margin="0,8,0,0"
+                                                   Text="{Binding HistoryStatus}"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource StorageMutedTextBrush}" />
+                                        <ProgressBar Width="32" Height="32"
+                                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                     AutomationProperties.Name="Загрузка истории"
+                                                     Foreground="{DynamicResource StorageAccentBrush}"
+                                                     Style="{StaticResource MaterialDesignCircularProgressBar}"
+                                                     IsIndeterminate="{Binding IsHistoryLoading}"
+                                                     Visibility="{Binding IsHistoryLoading, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding HasHistory}" Value="True">
+                                            <Setter TargetName="StatusText" Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsHistoryLoading}" Value="True">
+                                            <Setter TargetName="StatusText" Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </TabControl.Resources>
+                            <TabItem Header="Схема">
+                                <Grid>
                                     <controls:ContainerHistoryGraphControl
                                         Graph="{Binding HistoryGraph}"
-                                        OpenDocumentCommand="{Binding OpenHistoryDocumentCommand}" />
-                                </TabItem>
-                                <TabItem Header="Список">
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        OpenDocumentCommand="{Binding OpenHistoryDocumentCommand}"
+                                        Visibility="{Binding HasHistory, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <ContentPresenter Content="{Binding}"
+                                                      ContentTemplate="{StaticResource HistoryStatusTemplate}" />
+                                </Grid>
+                            </TabItem>
+                            <TabItem Header="Список">
+                                <Grid>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                  Visibility="{Binding HasHistory, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <ItemsControl ItemsSource="{Binding HistoryGraph.SourceItems}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
@@ -1013,9 +969,129 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </ScrollViewer>
-                                </TabItem>
-                            </TabControl>
-                        </Grid>
+                                    <ContentPresenter Content="{Binding}"
+                                                      ContentTemplate="{StaticResource HistoryStatusTemplate}" />
+                                </Grid>
+                            </TabItem>
+                            <TabItem Header="Действия">
+                                <Grid>
+                                    <TextBlock Margin="0,8,0,0"
+                                               Text="Выберите контейнер"
+                                               Foreground="{DynamicResource StorageMutedTextBrush}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedContainer}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <StackPanel Margin="0,8,4,0">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedContainer}" Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <StackPanel>
+                                                <StackPanel.Resources>
+                                                    <Style x:Key="ContainerActionButtonStyle" TargetType="Button"
+                                                           BasedOn="{StaticResource StorageSecondaryButtonStyle}">
+                                                        <Setter Property="Height" Value="36" />
+                                                        <Setter Property="Margin" Value="0,0,0,6" />
+                                                        <Setter Property="Padding" Value="8,0" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource StorageTextBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource StorageOutlineBrush}" />
+                                                    </Style>
+                                                </StackPanel.Resources>
+                                                <StackPanel.Style>
+                                                    <Style TargetType="StackPanel">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsPriceEditorOpen}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </StackPanel.Style>
+                                                <Grid Visibility="{Binding IsSelectedContainerActive, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="6" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Button Content="В резерв" Command="{Binding ReserveContainerCommand}"
+                                                            Visibility="{Binding CanReserveSelectedContainer, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                            Style="{StaticResource ContainerActionButtonStyle}" />
+                                                    <Button Content="Снять резерв" Command="{Binding CancelReservationCommand}"
+                                                            Visibility="{Binding CanCancelSelectedReservation, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                            Style="{StaticResource ContainerActionButtonStyle}" />
+                                                    <Button Grid.Column="2" Height="36" Padding="8,0" Margin="0,0,0,6"
+                                                            Content="Выдать" Command="{Binding IssueContainerCommand}"
+                                                            Style="{StaticResource StoragePrimaryButtonStyle}" />
+                                                </Grid>
+                                                <Button Content="Редактировать контейнер"
+                                                        Command="{Binding EditContainerCommand}"
+                                                        Visibility="{Binding CanEditSelectedContainer, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                        Style="{StaticResource ContainerActionButtonStyle}" />
+                                                <Button Content="Копировать название"
+                                                        Command="{Binding CopyElementNameCommand}"
+                                                        Style="{StaticResource ContainerActionButtonStyle}" />
+                                                <Button Content="Установить цену"
+                                                        Command="{Binding OpenPriceEditorCommand}"
+                                                        Style="{StaticResource ContainerActionButtonStyle}" />
+                                            </StackPanel>
+                                            <Border Padding="10"
+                                                    CornerRadius="10"
+                                                    Background="{DynamicResource StorageSurfaceMutedBrush}"
+                                                    Visibility="{Binding IsPriceEditorOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                <StackPanel>
+                                                    <TextBlock Text="Цена" Style="{StaticResource DetailLabelStyle}" />
+                                                    <Grid Margin="0,4,0,0" IsEnabled="{Binding CanEditPriceInputs}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBox Margin="0,0,8,0"
+                                                                 AutomationProperties.Name="Цена"
+                                                                 Text="{Binding PriceInput, UpdateSourceTrigger=PropertyChanged}"
+                                                                 Style="{StaticResource FilterTextBoxStyle}" />
+                                                        <ComboBox Grid.Column="1"
+                                                                  MinWidth="116"
+                                                                  AutomationProperties.Name="Режим расчёта цены"
+                                                                  SelectedIndex="{Binding PriceModeIndex, Mode=TwoWay}">
+                                                            <ComboBoxItem Content="За штуку" />
+                                                            <ComboBoxItem Content="За контейнер" />
+                                                        </ComboBox>
+                                                    </Grid>
+                                                    <TextBlock Margin="0,6,0,0"
+                                                               Text="{Binding PriceError}"
+                                                               TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource StorageDangerBrush}"
+                                                               Visibility="{Binding HasPriceError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                    <StackPanel Margin="0,8,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+                                                        <Button Height="34" Padding="8,0"
+                                                                Content="Отмена"
+                                                                Command="{Binding CancelPriceEditCommand}"
+                                                                Style="{StaticResource StorageSecondaryButtonStyle}" />
+                                                        <Button Height="34" Margin="6,0,0,0" Padding="8,0"
+                                                                Content="Сохранить"
+                                                                Command="{Binding SavePriceCommand}"
+                                                                Style="{StaticResource StoragePrimaryButtonStyle}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Grid>
+                            </TabItem>
+                        </TabControl>
                     </GroupBox>
 
                     <GridSplitter Grid.Row="1" Style="{StaticResource RightPanelSplitterStyle}" />

@@ -1,6 +1,7 @@
 using Duende.IdentityModel.OidcClient;
 using Duende.IdentityModel.OidcClient.Results;
 using StorageClient.Redesign.DTOs;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -16,7 +17,7 @@ public interface IApiService
     Task<IReadOnlyList<DocumentTypeDto>> GetDocumentTypesAsync(
         CancellationToken cancellationToken = default);
     Task<IReadOnlyList<DocumentDto>> GetDocumentsAsync(
-        int documentTypeId,
+        int? documentTypeId,
         string nameFilter,
         CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ContainerHistoryDto>> GetHistoryAsync(
@@ -25,6 +26,12 @@ public interface IApiService
         int elementId, CancellationToken cancellationToken = default);
     Task<string> DownloadHistoryDocumentAsync(int documentId, CancellationToken cancellationToken = default);
     Task EditContainerPriceAsync(EditContainerPriceDto price, CancellationToken cancellationToken = default);
+    Task ApplyContainerOperationAsync(ContainerDocumentOperation operation, int containerId, int? count,
+        ContainerOperationDocument document, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CellOption>> GetCellsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PackageTypeDto>> GetPackageTypesAsync(CancellationToken cancellationToken = default);
+    Task EditContainerAsync(int containerId, UpdateContainerEditableFieldsRequest request,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class ApiService : IApiService, IDisposable
@@ -56,14 +63,18 @@ public sealed class ApiService : IApiService, IDisposable
             cancellationToken);
 
     public async Task<IReadOnlyList<DocumentDto>> GetDocumentsAsync(
-        int documentTypeId,
+        int? documentTypeId,
         string nameFilter,
         CancellationToken cancellationToken = default)
     {
-        string filters = $"TypeId=={documentTypeId}";
+        List<string> filters = [];
+        if (documentTypeId is int typeId)
+        {
+            filters.Add($"TypeId=={typeId.ToString(CultureInfo.InvariantCulture)}");
+        }
         if (!string.IsNullOrWhiteSpace(nameFilter))
         {
-            filters += $",Name@=*{nameFilter.Trim()}";
+            filters.Add($"Name@=*{nameFilter.Trim().Replace(",", @"\,").Replace("|", @"\|")}");
         }
 
         return await PostAsync<List<DocumentDto>>(
@@ -71,7 +82,7 @@ public sealed class ApiService : IApiService, IDisposable
             new SortRequestDto
             {
                 Sorts = "Name",
-                Filters = filters
+                Filters = string.Join(",", filters)
             },
             cancellationToken);
     }
@@ -138,6 +149,115 @@ public sealed class ApiService : IApiService, IDisposable
     public async Task EditContainerPriceAsync(EditContainerPriceDto price, CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await PostRequestAsync("api/Container/EditContainerPrice", price, cancellationToken);
+    }
+
+    public async Task ApplyContainerOperationAsync(
+        ContainerDocumentOperation operation, int containerId, int? count, ContainerOperationDocument document,
+        CancellationToken cancellationToken = default)
+    {
+        string endpoint = operation switch
+        {
+            ContainerDocumentOperation.Reserve => "ReserveContainer",
+            ContainerDocumentOperation.Issue => "IssueContainer",
+            ContainerDocumentOperation.CancelReservation => "ReserveContainer_Cancel",
+            _ => throw new ArgumentOutOfRangeException(nameof(operation))
+        };
+        if (_authState.UserId is not int userId || userId <= 0)
+        {
+            throw new InvalidOperationException("Не удалось определить пользователя для операции.");
+        }
+
+        using HttpResponseMessage response = await SendAsync(() => new(HttpMethod.Post, $"api/Container/{endpoint}")
+        {
+            // SendAsync recreates the request on 401, including a fresh stream for an attached file.
+            Content = CreateContainerOperationContent(operation, containerId, count, userId, document)
+        }, cancellationToken);
+    }
+
+    private static MultipartFormDataContent CreateContainerOperationContent(
+        ContainerDocumentOperation operation, int containerId, int? count, int userId, ContainerOperationDocument document)
+    {
+        MultipartFormDataContent form = new();
+        try
+        {
+            AddNumber("ContainerId", containerId);
+            AddNumber("UserId", userId);
+            if (operation != ContainerDocumentOperation.CancelReservation)
+            {
+                if (count is not int quantity || quantity <= 0)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(count), "Укажите количество больше нуля.");
+                }
+                AddNumber("Count", quantity);
+            }
+
+            if (document.ExistingDocument is { } existing)
+            {
+                AddNumber("Document.Id", existing.Id);
+                AddText("Document.Name", existing.Name);
+                AddText("Document.Description", existing.Description);
+                AddText("Document.Filename", existing.Filename);
+            }
+            else if (document.FilePath is { } path && document.TypeId is int typeId)
+            {
+                string filename = Path.GetFileName(path);
+                AddNumber("Document.TypeId", typeId);
+                AddText("Document.Name", Path.GetFileNameWithoutExtension(filename));
+                AddText("Document.Description", document.Description);
+                AddText("Document.Filename", filename);
+                var file = new StreamContent(File.OpenRead(path));
+                try
+                {
+                    file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                    form.Add(file, "Document.File", filename);
+                }
+                catch
+                {
+                    file.Dispose();
+                    throw;
+                }
+            }
+            else
+            {
+                throw new InvalidOperationException("Выберите документ или прикрепите файл с указанием типа.");
+            }
+            return form;
+        }
+        catch
+        {
+            form.Dispose();
+            throw;
+        }
+
+        void AddText(string key, string? value) => form.Add(new StringContent(value ?? string.Empty), key);
+        void AddNumber(string key, int value) => AddText(key, value.ToString(CultureInfo.InvariantCulture));
+    }
+
+    public async Task<IReadOnlyList<CellOption>> GetCellsAsync(CancellationToken cancellationToken = default)
+    {
+        var addresses = await PostAsync<List<CellAddressWithCellsDto>>(
+            "api/CellAddress/GetFilteredCellAddressesWithDetails", new SortRequestDto { Sorts = "Name" },
+            cancellationToken);
+        return addresses.OrderBy(address => address.Name)
+            .SelectMany(address => address.Cells.OrderBy(cell => cell.Name)
+                .Select(cell => new CellOption(cell.Id, cell.Name, address.Name)))
+            .ToArray();
+    }
+
+    public async Task<IReadOnlyList<PackageTypeDto>> GetPackageTypesAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await SendAsync(() => new(HttpMethod.Get, "api/PackageType"), cancellationToken);
+        return await ReadJsonAsync<List<PackageTypeDto>>(response, cancellationToken);
+    }
+
+    public async Task EditContainerAsync(
+        int containerId, UpdateContainerEditableFieldsRequest request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await SendAsync(
+            () => new(HttpMethod.Patch, $"api/Container/{containerId}/editable-fields")
+            {
+                Content = JsonContent.Create(request)
+            }, cancellationToken);
     }
 
     private async Task<T> PostAsync<T>(

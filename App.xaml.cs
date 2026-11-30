@@ -75,6 +75,7 @@ public partial class App : Application
         services.AddSingleton<IContainerHistoryGraphLayoutService, ContainerHistoryGraphLayoutService>();
         services.AddSingleton<ITaskExecutionService, TaskExecutionService>();
         services.AddSingleton<ICommandFactory, CommandFactory>();
+        services.AddSingleton<IContainerDialogService, ContainerDialogService>();
         services.AddTransient<LoginViewModel>();
         services.AddTransient<LoginWindow>();
         services.AddTransient<MainViewModel>();

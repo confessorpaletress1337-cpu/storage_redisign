@@ -1,0 +1,86 @@
+<mah:MetroWindow x:Class="StorageClient.Redesign.EditContainerWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+                 xmlns:services="clr-namespace:StorageClient.Redesign.Services"
+                 services:DialogCloser.DialogResult="{Binding DialogResult}"
+                 Title="Редактирование контейнера" Width="560" Height="540" MinWidth="460" MinHeight="410"
+                 WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+                 ShowIconOnTitleBar="False" TitleBarHeight="34"
+                 GlowBrush="{DynamicResource StorageBrandMidBrush}"
+                 Background="{DynamicResource StorageShellBrush}"
+                 Foreground="{DynamicResource StorageTextBrush}">
+    <Border Margin="16" Padding="18" Style="{StaticResource StorageCardStyle}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Margin="0,0,0,10" Text="{Binding ContainerTitle}" FontSize="17" FontWeight="SemiBold"
+                       TextWrapping="Wrap" />
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel IsEnabled="{Binding CanEdit}">
+                    <TextBlock Text="Ячейка" />
+                    <ComboBox Margin="0,4,0,0" ItemsSource="{Binding Cells}" SelectedItem="{Binding SelectedCell}"
+                              DisplayMemberPath="Label" TextSearch.TextPath="Name" AutomationProperties.Name="Ячейка" />
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Количество" />
+                            <TextBox Margin="0,4,0,0" AutomationProperties.Name="Количество"
+                                     Text="{Binding Count, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Артикул" />
+                            <TextBox Margin="0,4,0,0" AutomationProperties.Name="Артикул"
+                                     Text="{Binding Article, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Упаковка" />
+                            <ComboBox Margin="0,4,0,0" ItemsSource="{Binding PackageTypes}"
+                                      SelectedItem="{Binding SelectedPackageType}" DisplayMemberPath="Name"
+                                      AutomationProperties.Name="Тип упаковки" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2"
+                                    Visibility="{Binding NeedsPackageStep, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="Шаг ленты/катушки" />
+                            <TextBox Margin="0,4,0,0" AutomationProperties.Name="Шаг упаковки"
+                                     Text="{Binding PackageStep, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Margin="0,12,0,0" Text="Описание контейнера" />
+                    <TextBox Margin="0,4,0,0" MinHeight="70" TextWrapping="Wrap" AcceptsReturn="True"
+                             VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Описание контейнера"
+                             Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+            </ScrollViewer>
+            <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource StorageDangerBrush}" />
+                <TextBlock Text="Загрузка ячеек и упаковок…"
+                           Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}"
+                           Foreground="{DynamicResource StorageMutedTextBrush}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Height="36" Padding="12,0" Margin="0,0,8,0" IsCancel="True"
+                            Style="{StaticResource StorageSecondaryButtonStyle}" Content="Отмена" />
+                    <Button Height="36" Padding="14,0" Command="{Binding SaveCommand}"
+                            Style="{StaticResource StoragePrimaryButtonStyle}" Content="Сохранить" />
+                </StackPanel>
+                <ProgressBar Height="3" Margin="0,6,0,0" IsIndeterminate="True"
+                             Visibility="{Binding IsSaving, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</mah:MetroWindow>

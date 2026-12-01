@@ -36,6 +36,20 @@ public interface IApiService
         CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ElementSubtypeOption>> GetElementSubtypesAsync(CancellationToken cancellationToken = default);
     Task<int?> AddContainerAsync(AddContainerRequest request, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SubtypePropertyOption>> GetSubtypePropertiesAsync(int subtypeId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PropertyFiniteValue>> GetPropertyFiniteValuesAsync(int subtypeId, int propertyId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<string>> GetUnitPrefixesAsync(CancellationToken cancellationToken = default);
+    Task AddElementAsync(AddElementRequest request, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ElementTypeOption>> GetElementTypesAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CellAddressOption>> GetCellAddressesAsync(CancellationToken cancellationToken = default);
+    Task CreateElementTypeAsync(string name);
+    Task CreateElementSubtypeAsync(string name, string parentType);
+    Task CreateSubtypePropertyAsync(CreateSubtypePropertyRequest request);
+    Task CreateCellAddressAsync(string name);
+    Task CreateCellAsync(string name, string address);
+    Task<IReadOnlyList<SubtypePropertyLink>> GetSubtypePropertyLinksAsync(string subtype, string name, bool linkedOnly,
+        CancellationToken cancellationToken = default);
+    Task SetSubtypePropertyLinkAsync(string subtype, string property, bool linked);
 }
 
 public sealed class ApiService : IApiService, IDisposable
@@ -286,6 +300,71 @@ public sealed class ApiService : IApiService, IDisposable
     public async Task<IReadOnlyList<ElementSubtypeOption>> GetElementSubtypesAsync(CancellationToken cancellationToken = default) =>
         await PostAsync<List<ElementSubtypeOption>>("api/ElementSubtype/GetFilteredElementSubtypes",
             new SortRequestDto { Sorts = "Name" }, cancellationToken);
+
+    public async Task<IReadOnlyList<SubtypePropertyOption>> GetSubtypePropertiesAsync(int subtypeId, CancellationToken cancellationToken = default) =>
+        await GetJsonAsync<List<SubtypePropertyOption>>($"api/ElementSubtype/FindPropertiesById?id={subtypeId}", cancellationToken);
+
+    public async Task<IReadOnlyList<PropertyFiniteValue>> GetPropertyFiniteValuesAsync(int subtypeId, int propertyId, CancellationToken cancellationToken = default) =>
+        await GetJsonAsync<List<PropertyFiniteValue>>(
+            $"api/ElementPropertyFiniteValue/GetFiniteValueBySubtypeIdAndPropertyId?subtypeId={subtypeId}&propertyId={propertyId}", cancellationToken);
+
+    public async Task<IReadOnlyList<string>> GetUnitPrefixesAsync(CancellationToken cancellationToken = default) =>
+        await GetJsonAsync<List<string>>("api/UnitPrefix/GetAllPrefixNames", cancellationToken);
+
+    public Task AddElementAsync(AddElementRequest request, CancellationToken cancellationToken = default) =>
+        SendJsonCommandAsync("api/Element/AddElement", request, cancellationToken);
+
+    public async Task<IReadOnlyList<ElementTypeOption>> GetElementTypesAsync(CancellationToken cancellationToken = default) =>
+        await PostAsync<List<ElementTypeOption>>("api/ElementType/GetFilteredAndSortedElementTypes",
+            new SortRequestDto { Sorts = "Name" }, cancellationToken);
+
+    public async Task<IReadOnlyList<CellAddressOption>> GetCellAddressesAsync(CancellationToken cancellationToken = default) =>
+        await PostAsync<List<CellAddressOption>>("api/CellAddress/GetFilteredCellAddresses",
+            new SortRequestDto { Sorts = "Name" }, cancellationToken);
+
+    public Task CreateElementTypeAsync(string name) =>
+        SendJsonCommandAsync("api/ElementType/CreateElementType", new { Name = name });
+
+    public Task CreateElementSubtypeAsync(string name, string parentType) =>
+        SendJsonCommandAsync($"api/ElementSubtype/CreateElementSubtype?name={Uri.EscapeDataString(name)}&elementtypename={Uri.EscapeDataString(parentType)}", new { });
+
+    public Task CreateSubtypePropertyAsync(CreateSubtypePropertyRequest request) =>
+        SendJsonCommandAsync("api/ElementSubtypeProperty/CreateElementSubtypeProperty", request);
+
+    public Task CreateCellAddressAsync(string name) =>
+        SendJsonCommandAsync("api/CellAddress/CreateCellAddress", new { Name = name });
+
+    public Task CreateCellAsync(string name, string address) =>
+        SendJsonCommandAsync($"api/Cell/CreateCell?name={Uri.EscapeDataString(name)}&cell_address_name={Uri.EscapeDataString(address)}", new { });
+
+    public async Task<IReadOnlyList<SubtypePropertyLink>> GetSubtypePropertyLinksAsync(string subtype, string name, bool linkedOnly,
+        CancellationToken cancellationToken = default)
+    {
+        List<string> filters = [];
+        if (!string.IsNullOrWhiteSpace(name)) filters.Add("Name@=*" + name.Trim().Replace(",", @"\,").Replace("|", @"\|"));
+        if (linkedOnly) filters.Add("IsAssociated==true");
+        return await PostAsync<List<SubtypePropertyLink>>("api/ElementSubtypeProperty/GetAllPropsWithActiveElementSubtypeProps",
+            new { SubtypeName = subtype, Sorts = "Name", Filters = string.Join(",", filters) }, cancellationToken);
+    }
+
+    public async Task SetSubtypePropertyLinkAsync(string subtype, string property, bool linked)
+    {
+        string action = linked ? "AddPropertyToSubtype" : "DeletePropertyFromSubtype";
+        string url = $"api/ElementSubtypeProperty/{action}?subtypeName={Uri.EscapeDataString(subtype)}&propertyName={Uri.EscapeDataString(property)}";
+        using HttpResponseMessage response = await SendAsync(() => new(linked ? HttpMethod.Post : HttpMethod.Delete, url),
+            CancellationToken.None);
+    }
+
+    private async Task<T> GetJsonAsync<T>(string endpoint, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await SendAsync(() => new(HttpMethod.Get, endpoint), cancellationToken);
+        return await ReadJsonAsync<T>(response, cancellationToken);
+    }
+
+    private async Task SendJsonCommandAsync(string endpoint, object request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await PostRequestAsync(endpoint, request, cancellationToken);
+    }
 
     public async Task<int?> AddContainerAsync(AddContainerRequest request, CancellationToken cancellationToken = default)
     {

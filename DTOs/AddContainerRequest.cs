@@ -7,4 +7,4 @@ public sealed record AddContainerRequest(
 
 public sealed record ElementOption(int Id, string Name);
 
-public sealed record ElementSubtypeOption(int? Id, string Name);
+public sealed record ElementSubtypeOption(int? Id, string Name, int ElementTypeId = 0);

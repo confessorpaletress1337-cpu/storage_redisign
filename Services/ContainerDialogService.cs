@@ -9,11 +9,18 @@ public interface IContainerDialogService
 {
     bool ShowDocument(ContainerWithDetailDto container, ContainerDocumentOperation operation);
     bool ShowEdit(ContainerWithDetailDto container);
+    bool ConfirmDiscardChanges();
 }
 
 public sealed class ContainerDialogService(
     IApiService apiService, ITaskExecutionService tasks, ICommandFactory commands) : IContainerDialogService
 {
+    public bool ConfirmDiscardChanges() =>
+        MessageBox.Show(Application.Current.MainWindow,
+            "В форме есть несохранённые данные. Перейти без сохранения?",
+            "Несохранённые данные", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+        == MessageBoxResult.Yes;
+
     public bool ShowDocument(ContainerWithDetailDto container, ContainerDocumentOperation operation)
     {
         AddDocumentWindow? window = null;

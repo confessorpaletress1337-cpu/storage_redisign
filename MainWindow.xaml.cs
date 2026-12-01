@@ -18,7 +18,7 @@ public partial class MainWindow : MetroWindow
         Loaded += OnLoaded;
         Closing += (_, args) =>
         {
-            if (viewModel.AddContainerPage is { IsSaving: true }) args.Cancel = true;
+            if (viewModel.IsWorkspaceSaving) args.Cancel = true;
         };
     }
 

@@ -1,0 +1,134 @@
+<UserControl x:Class="StorageClient.Redesign.Controls.AddElementView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Foreground" Value="{DynamicResource StorageTextBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Добавить элемент" Margin="0,0,0,16" FontSize="25" FontWeight="SemiBold"
+                   Foreground="{DynamicResource StorageTextBrush}" />
+        <Border Grid.Row="1" Padding="16" Style="{StaticResource StorageCardStyle}" IsEnabled="{Binding CanEdit}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="20" /><ColumnDefinition Width="1.25*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Подтип элемента" Style="{StaticResource FieldLabel}" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Width="28" Height="28" Margin="4,0,0,0"
+                                Content="×" FontSize="18" ToolTip="Сбросить выбор подтипа"
+                                Command="{Binding ClearSubtypeCommand}" Style="{StaticResource StorageIconButtonStyle}" />
+                        <ComboBox ItemsSource="{Binding Subtypes}" SelectedItem="{Binding SelectedSubtype}"
+                                  IsSynchronizedWithCurrentItem="False" MaxDropDownHeight="280"
+                                  DisplayMemberPath="Name" AutomationProperties.Name="Подтип элемента" />
+                    </DockPanel>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Фильтр по подтипу" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding SubtypeFilter, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Фильтр по подтипу" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,14,0,0">
+                    <TextBlock Text="Название нового элемента" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding ElementName, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Название нового элемента" />
+                </StackPanel>
+                <Grid Grid.Column="4" Grid.RowSpan="2">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <TextBlock Text="Описание" Style="{StaticResource FieldLabel}" />
+                    <TextBox Grid.Row="1" MinHeight="86" MaxHeight="120" TextWrapping="Wrap" AcceptsReturn="True"
+                             VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+                             Style="{StaticResource StorageOutlinedTextBoxStyle}"
+                             Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Описание элемента" />
+                </Grid>
+            </Grid>
+        </Border>
+        <Border Grid.Row="2" Margin="0,14,0,0" Padding="16" Style="{StaticResource StorageCardStyle}" IsEnabled="{Binding CanEdit}">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                <TextBlock Text="Характеристики подтипа" Style="{StaticResource FieldLabel}" FontSize="16" />
+                <Grid Grid.Row="1" Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Background="{DynamicResource StorageSurfaceMutedBrush}" Padding="12,9">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="Свойство" Foreground="{DynamicResource StorageTextBrush}" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="1" Margin="6,0,0,0" Text="Значение"
+                                       Foreground="{DynamicResource StorageTextBrush}" FontWeight="SemiBold" />
+                        </Grid>
+                    </Border>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Properties}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Padding="12,6" BorderBrush="{DynamicResource StorageOutlineBrush}" BorderThickness="0,0,0,1">
+                                        <Grid MinHeight="38">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Margin="0,0,8,0" Text="{Binding Name}" VerticalAlignment="Center"
+                                                       TextWrapping="Wrap" Foreground="{DynamicResource StorageTextBrush}" />
+                                            <Grid Grid.Column="1" Margin="6,0,0,0">
+                                                <ComboBox IsEditable="True" IsTextSearchEnabled="False" IsSynchronizedWithCurrentItem="False"
+                                                          ItemsSource="{Binding FiniteValues}"
+                                                          Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          AutomationProperties.Name="{Binding Name}"
+                                                          Visibility="{Binding IsFinite, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                <DockPanel Visibility="{Binding IsNumeric, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <ComboBox DockPanel.Dock="Right" Margin="10,0,0,0" MinWidth="90"
+                                                              ItemsSource="{Binding Units}" DisplayMemberPath="Label" SelectedValuePath="Prefix"
+                                                              SelectedValue="{Binding UnitPrefix, Mode=TwoWay}"
+                                                              AutomationProperties.Name="Единица измерения"
+                                                              Visibility="{Binding HasUnits, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                    <TextBox AutomationProperties.Name="{Binding Name}"
+                                                             Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" />
+                                                </DockPanel>
+                                                <ComboBox SelectedIndex="{Binding BooleanIndex, Mode=TwoWay}"
+                                                          AutomationProperties.Name="{Binding Name}"
+                                                          Visibility="{Binding IsBoolean, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <ComboBoxItem Content="Не указано" />
+                                                    <ComboBoxItem Content="Да" />
+                                                    <ComboBoxItem Content="Нет" />
+                                                </ComboBox>
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Grid.Row="1" Margin="12,12,12,0" Text="{Binding PropertyStatus}" TextWrapping="Wrap"
+                               IsHitTestVisible="False"
+                               Visibility="{Binding HasPropertyStatus, Converter={StaticResource BooleanToVisibilityConverter}}"
+                               Foreground="{DynamicResource StorageMutedTextBrush}" />
+                </Grid>
+            </Grid>
+        </Border>
+        <Grid Grid.Row="3" Margin="0,12,0,0">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="145" /></Grid.ColumnDefinitions>
+            <TextBlock Grid.ColumnSpan="2" Margin="0,0,0,6" Text="{Binding Error}" TextWrapping="Wrap"
+                       Foreground="{DynamicResource StorageDangerBrush}"
+                       Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Button Grid.Row="1" Margin="0,0,12,0" Height="38" Content="Добавить элемент"
+                    Style="{StaticResource StoragePrimaryButtonStyle}" Command="{Binding SaveCommand}" />
+            <Button Grid.Row="1" Grid.Column="1" Height="38" Content="Отмена"
+                    Style="{StaticResource StorageSecondaryButtonStyle}"
+                    Command="{Binding DataContext.ShowContainersCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+        </Grid>
+    </Grid>
+</UserControl>

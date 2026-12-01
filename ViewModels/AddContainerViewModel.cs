@@ -88,6 +88,13 @@ public sealed class AddContainerViewModel(
     public string DocumentStatus { get => _documentStatus; private set => Set(ref _documentStatus, value); }
     public string Error { get => _error; private set => Set(ref _error, value); }
     public bool HasError => Error.Length > 0;
+    public bool HasUnsavedChanges =>
+        SelectedElement is not null || SelectedCell is not null || SelectedPackageType is not null
+        || IsDefected || UseExpiryDate || SelectedDocument is not null || SelectedDocumentType is not null
+        || !string.IsNullOrWhiteSpace(Count) || !string.IsNullOrWhiteSpace(Article)
+        || !string.IsNullOrWhiteSpace(Price) || !string.IsNullOrWhiteSpace(PackageStep)
+        || !string.IsNullOrWhiteSpace(Description) || !string.IsNullOrWhiteSpace(AttachmentPath)
+        || !string.IsNullOrWhiteSpace(DocumentDescription);
     public bool NeedsPackageStep => SelectedPackageType?.Id == RollPackageTypeId;
     public bool CanEditForm => !IsSaving;
     public string AttachmentName => AttachmentPath.Length > 0 ? Path.GetFileName(AttachmentPath) : "Файл не выбран";

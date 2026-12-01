@@ -43,8 +43,10 @@ public sealed class MainViewModel : ViewModelBase
     private AsyncRelayCommand? _cancelReservationCommand;
     private AsyncRelayCommand? _editContainerCommand;
     private RelayCommand? _openAddContainerCommand;
+    private RelayCommand? _openAddElementCommand;
+    private RelayCommand? _openConstructorCommand;
     private RelayCommand? _showContainersCommand;
-    private AddContainerViewModel? _addContainerPage;
+    private ViewModelBase? _workspacePage;
 
     private ContainerWithDetailDto? _selectedContainer;
     private ContainerWithDetailDto? _priceTarget;
@@ -153,18 +155,52 @@ public sealed class MainViewModel : ViewModelBase
             "Редактирование контейнера", ShowError, () => CanStartContainerAction && CanEditSelectedContainer);
 
     public ICommand OpenAddContainerCommand => _openAddContainerCommand ??=
-        _commandFactory.CreateCommand(OpenAddContainer, () => IsRegistryVisible && !IsLoading && !IsSavingPrice && !_isRunningContainerAction);
+        _commandFactory.CreateCommand(OpenAddContainer, CanOpenWorkspacePage<AddContainerViewModel>);
+
+    public ICommand OpenAddElementCommand => _openAddElementCommand ??=
+        _commandFactory.CreateCommand(OpenAddElement, CanOpenWorkspacePage<AddElementViewModel>);
+
+    public ICommand OpenConstructorCommand => _openConstructorCommand ??=
+        _commandFactory.CreateCommand(OpenConstructor, CanOpenWorkspacePage<ConstructorViewModel>);
 
     public ICommand ShowContainersCommand => _showContainersCommand ??=
-        _commandFactory.CreateCommand(CloseAddContainer, () => AddContainerPage is { IsSaving: false });
+        _commandFactory.CreateCommand(CloseWorkspacePage, () => !IsRegistryVisible && !IsWorkspaceSaving);
 
-    public AddContainerViewModel? AddContainerPage
+    public ViewModelBase? WorkspacePage
     {
-        get => _addContainerPage;
-        private set => Set(ref _addContainerPage, value);
+        get => _workspacePage;
+        private set => Set(ref _workspacePage, value);
     }
 
-    public bool IsRegistryVisible => AddContainerPage is null;
+    public AddContainerViewModel? AddContainerPage => WorkspacePage as AddContainerViewModel;
+    public bool IsRegistryVisible => WorkspacePage is null;
+    public bool IsAddingContainer => WorkspacePage is AddContainerViewModel;
+    public bool IsAddingElement => WorkspacePage is AddElementViewModel;
+    public bool IsConstructorOpen => WorkspacePage is ConstructorViewModel;
+    public bool IsWorkspaceSaving => WorkspacePage switch
+    {
+        AddContainerViewModel page => page.IsSaving,
+        AddElementViewModel page => page.IsSaving,
+        ConstructorViewModel page => page.IsSaving,
+        _ => false
+    };
+
+    private bool CanOpenWorkspacePage<T>() where T : ViewModelBase =>
+        WorkspacePage is not T && !IsWorkspaceSaving && !IsSavingPrice && !_isRunningContainerAction
+        && (!IsRegistryVisible || !IsLoading);
+
+    private bool ConfirmWorkspaceNavigation()
+    {
+        if (IsWorkspaceSaving) return false;
+        bool hasDraft = WorkspacePage switch
+        {
+            AddContainerViewModel page => page.HasUnsavedChanges,
+            AddElementViewModel page => page.HasUnsavedChanges,
+            ConstructorViewModel page => page.HasUnsavedChanges,
+            _ => false
+        };
+        return !hasDraft || _containerDialogs.ConfirmDiscardChanges();
+    }
 
     public bool IsSelectedContainerActive => SelectedContainer is { IsActive: 1 };
     public bool CanReserveSelectedContainer => SelectedContainer is { IsActive: 1, IsReserved: 0 };
@@ -666,30 +702,60 @@ public sealed class MainViewModel : ViewModelBase
 
     private void OpenAddContainer()
     {
+        if (!CanOpenWorkspacePage<AddContainerViewModel>() || !ConfirmWorkspaceNavigation()) return;
         var page = new AddContainerViewModel(_apiService, _taskExecutionService, _commandFactory, OnContainerAddedAsync);
-        page.PropertyChanged += OnAddContainerPropertyChanged;
-        AddContainerPage = page;
-        page.LoadCommand.Execute(null);
+        OpenWorkspacePage(page, page.LoadCommand);
     }
 
-    private void CloseAddContainer()
+    private void OpenAddElement()
     {
-        if (AddContainerPage is not { IsSaving: false } page) return;
-        page.PropertyChanged -= OnAddContainerPropertyChanged;
-        AddContainerPage = null;
-        page.Dispose();
+        if (!CanOpenWorkspacePage<AddElementViewModel>() || !ConfirmWorkspaceNavigation()) return;
+        var page = new AddElementViewModel(_apiService, _taskExecutionService, _commandFactory, OnElementAdded);
+        OpenWorkspacePage(page, page.LoadCommand);
     }
+
+    private void OpenConstructor()
+    {
+        if (!CanOpenWorkspacePage<ConstructorViewModel>() || !ConfirmWorkspaceNavigation()) return;
+        var page = new ConstructorViewModel(_apiService, _taskExecutionService, _commandFactory);
+        OpenWorkspacePage(page, page.LoadCommand);
+    }
+
+    private void OpenWorkspacePage(ViewModelBase page, ICommand loadCommand)
+    {
+        SetWorkspacePage(page);
+        loadCommand.Execute(null);
+    }
+
+    private void CloseWorkspacePage()
+    {
+        if (WorkspacePage is not null && ConfirmWorkspaceNavigation()) SetWorkspacePage(null);
+    }
+
+    private void SetWorkspacePage(ViewModelBase? page)
+    {
+        var previous = WorkspacePage;
+        if (previous is not null) previous.PropertyChanged -= OnWorkspacePagePropertyChanged;
+        if (page is not null) page.PropertyChanged += OnWorkspacePagePropertyChanged;
+        WorkspacePage = page;
+        (previous as IDisposable)?.Dispose();
+    }
+
+    private void OnElementAdded() => SetWorkspacePage(null);
 
     private Task OnContainerAddedAsync(int? id)
     {
-        CloseAddContainer();
+        SetWorkspacePage(null);
         return ReloadContainersAsync(createdContainerId: id);
     }
 
-    private void OnAddContainerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnWorkspacePagePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AddContainerViewModel.IsSaving))
-            _showContainersCommand?.RaiseCanExecuteChanged();
+        {
+            OnPropertyChanged(nameof(IsWorkspaceSaving));
+            RefreshWorkspaceCommands();
+        }
     }
 
     private bool CanCopyElementName() =>
@@ -816,7 +882,7 @@ public sealed class MainViewModel : ViewModelBase
 
     private void RefreshContainerActionCommands()
     {
-        _openAddContainerCommand?.RaiseCanExecuteChanged();
+        RefreshWorkspaceCommands();
         _openPriceEditorCommand?.RaiseCanExecuteChanged();
         _copyElementNameCommand?.RaiseCanExecuteChanged();
         _cancelPriceEditCommand?.RaiseCanExecuteChanged();
@@ -825,6 +891,14 @@ public sealed class MainViewModel : ViewModelBase
         _issueContainerCommand?.RaiseCanExecuteChanged();
         _cancelReservationCommand?.RaiseCanExecuteChanged();
         _editContainerCommand?.RaiseCanExecuteChanged();
+    }
+
+    private void RefreshWorkspaceCommands()
+    {
+        _openAddContainerCommand?.RaiseCanExecuteChanged();
+        _openAddElementCommand?.RaiseCanExecuteChanged();
+        _openConstructorCommand?.RaiseCanExecuteChanged();
+        _showContainersCommand?.RaiseCanExecuteChanged();
     }
 
     protected override void OnPropertyChanged(string? propertyName)
@@ -856,10 +930,14 @@ public sealed class MainViewModel : ViewModelBase
 
         switch (propertyName)
         {
-            case nameof(AddContainerPage):
+            case nameof(WorkspacePage):
+                OnPropertyChanged(nameof(AddContainerPage));
                 OnPropertyChanged(nameof(IsRegistryVisible));
-                _openAddContainerCommand?.RaiseCanExecuteChanged();
-                _showContainersCommand?.RaiseCanExecuteChanged();
+                OnPropertyChanged(nameof(IsAddingContainer));
+                OnPropertyChanged(nameof(IsAddingElement));
+                OnPropertyChanged(nameof(IsConstructorOpen));
+                OnPropertyChanged(nameof(IsWorkspaceSaving));
+                RefreshWorkspaceCommands();
                 _exportExcelCommand?.RaiseCanExecuteChanged();
                 break;
             case nameof(PriceInput):

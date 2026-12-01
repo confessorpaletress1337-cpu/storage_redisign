@@ -6,6 +6,7 @@
                  xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
                  xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
                  xmlns:controls="clr-namespace:StorageClient.Redesign.Controls"
+                 xmlns:vm="clr-namespace:StorageClient.Redesign.ViewModels"
                  mc:Ignorable="d"
                  Title="Склад"
                  Width="1480"
@@ -61,7 +62,25 @@
                TargetType="Button"
                BasedOn="{StaticResource SidebarItemStyle}">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding IsRegistryVisible}" Value="False">
+                <DataTrigger Binding="{Binding IsAddingContainer}" Value="True">
+                    <Setter Property="Foreground" Value="White" />
+                    <Setter Property="Background" Value="{DynamicResource StorageBrandMidBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="AddElementSidebarItemStyle" TargetType="Button" BasedOn="{StaticResource SidebarItemStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsAddingElement}" Value="True">
+                    <Setter Property="Foreground" Value="White" />
+                    <Setter Property="Background" Value="{DynamicResource StorageBrandMidBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ConstructorSidebarItemStyle" TargetType="Button" BasedOn="{StaticResource SidebarItemStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsConstructorOpen}" Value="True">
                     <Setter Property="Foreground" Value="White" />
                     <Setter Property="Background" Value="{DynamicResource StorageBrandMidBrush}" />
                 </DataTrigger>
@@ -476,7 +495,7 @@
                         </StackPanel>
                     </Button>
 
-                    <Button Style="{StaticResource SidebarItemStyle}">
+                    <Button Style="{StaticResource ConstructorSidebarItemStyle}" Command="{Binding OpenConstructorCommand}">
                         <StackPanel Orientation="Horizontal">
                             <materialDesign:PackIcon Width="20" Height="20" Kind="Tools" />
                             <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="Конструктор" />
@@ -580,7 +599,7 @@
                         </StackPanel>
                     </Button>
 
-                    <Button Style="{StaticResource SidebarItemStyle}">
+                    <Button Style="{StaticResource AddElementSidebarItemStyle}" Command="{Binding OpenAddElementCommand}">
                         <StackPanel Orientation="Horizontal">
                             <materialDesign:PackIcon Width="20" Height="20" Kind="ShapeOutline" />
                             <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="Добавить элемент" />
@@ -638,8 +657,13 @@
                       Panel.ZIndex="2"
                       Style="{StaticResource StorageGridSplitterStyle}" />
 
-        <ContentControl Grid.Column="2" Margin="24,20,24,24" Content="{Binding AddContainerPage}"
+        <ContentControl Grid.Column="2" Margin="24,20,24,24" Content="{Binding WorkspacePage}"
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <ContentControl.Resources>
+                <DataTemplate DataType="{x:Type vm:AddContainerViewModel}"><controls:AddContainerView /></DataTemplate>
+                <DataTemplate DataType="{x:Type vm:AddElementViewModel}"><controls:AddElementView /></DataTemplate>
+                <DataTemplate DataType="{x:Type vm:ConstructorViewModel}"><controls:ConstructorView /></DataTemplate>
+            </ContentControl.Resources>
             <ContentControl.Style>
                 <Style TargetType="ContentControl">
                     <Style.Triggers>
@@ -649,9 +673,6 @@
                     </Style.Triggers>
                 </Style>
             </ContentControl.Style>
-            <ContentControl.ContentTemplate>
-                <DataTemplate><controls:AddContainerView /></DataTemplate>
-            </ContentControl.ContentTemplate>
         </ContentControl>
 
         <Grid Grid.Column="2" Margin="24,20,24,24"

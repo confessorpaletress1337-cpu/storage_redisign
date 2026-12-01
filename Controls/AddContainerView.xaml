@@ -1,0 +1,366 @@
+<UserControl x:Class="StorageClient.Redesign.Controls.AddContainerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="FormLabel" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Foreground" Value="{DynamicResource StorageTextBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="LookupComboBox" TargetType="ComboBox" BasedOn="{StaticResource MaterialDesignComboBox}">
+            <Setter Property="MaxDropDownHeight" Value="280" />
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+            <Setter Property="VirtualizingPanel.IsVirtualizingWhenGrouping" Value="True" />
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+            <Setter Property="ItemsPanel">
+                <Setter.Value><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="LookupList" TargetType="ListBox" BasedOn="{StaticResource MaterialDesignListBox}">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2.65*" />
+            <ColumnDefinition Width="14" />
+            <ColumnDefinition Width="*" MinWidth="250" MaxWidth="430" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Grid.ColumnSpan="3" Margin="0,0,0,16" Text="Добавить контейнер" FontSize="25" FontWeight="SemiBold"
+                   Foreground="{DynamicResource StorageTextBrush}" />
+
+        <Border Grid.Row="1" Padding="16" Style="{StaticResource StorageCardStyle}" IsEnabled="{Binding CanEditForm}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ScrollViewer x:Name="ContainerFormScroll"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid MinHeight="{Binding ViewportHeight, ElementName=ContainerFormScroll}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel>
+                            <TextBlock Text="Тип элемента" Style="{StaticResource FormLabel}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Width="28" Height="28" Margin="4,0,0,0"
+                                        Content="×" FontSize="18" ToolTip="Сбросить выбор подтипа"
+                                        AutomationProperties.Name="Сбросить выбор подтипа" Command="{Binding ClearSubtypeCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource StorageIconButtonStyle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedSubtype}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <ComboBox ItemsSource="{Binding Subtypes}" SelectedItem="{Binding SelectedSubtype}"
+                                          IsSynchronizedWithCurrentItem="False"
+                                          DisplayMemberPath="Name" AutomationProperties.Name="Тип элемента"
+                                          Style="{StaticResource LookupComboBox}" />
+                            </DockPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Фильтр по типу элемента" Style="{StaticResource FormLabel}" />
+                            <TextBox AutomationProperties.Name="Фильтр по типу элемента"
+                                     Text="{Binding SubtypeSearch, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Margin="0,12,0,0">
+                            <TextBlock Text="Элемент" Style="{StaticResource FormLabel}" />
+                            <ComboBox ItemsSource="{Binding Elements}" SelectedItem="{Binding SelectedElement}"
+                                      DisplayMemberPath="Name" AutomationProperties.Name="Элемент"
+                                      Style="{StaticResource LookupComboBox}" />
+                            <TextBlock Text="{Binding ElementStatus}" TextWrapping="Wrap" FontSize="11"
+                                       Foreground="{DynamicResource StorageMutedTextBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ElementStatus}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,12,0,0">
+                            <TextBlock Text="Фильтр по элементу" Style="{StaticResource FormLabel}" />
+                            <TextBox AutomationProperties.Name="Фильтр по элементу"
+                                     Text="{Binding ElementSearch, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                            <TextBlock Text="Количество элементов" Style="{StaticResource FormLabel}" />
+                            <TextBox MinHeight="34" FontSize="16" AutomationProperties.Name="Количество элементов"
+                                     Text="{Binding Count, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <Grid Grid.Row="2" Grid.Column="2" Margin="0,12,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.25*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" MinWidth="68" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Цена" Style="{StaticResource FormLabel}" />
+                                <TextBox MinHeight="34" AutomationProperties.Name="Цена"
+                                         Text="{Binding Price, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Артикул" Style="{StaticResource FormLabel}" />
+                                <TextBox MinHeight="34" AutomationProperties.Name="Артикул"
+                                         Text="{Binding Article, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <CheckBox Grid.Column="3" Margin="10,25,0,0" VerticalAlignment="Top"
+                                      Content="Брак" IsChecked="{Binding IsDefected}" />
+                            <StackPanel Grid.Row="1" Grid.ColumnSpan="4" Margin="0,6,0,0" Orientation="Horizontal">
+                                <TextBlock Text="За шт." VerticalAlignment="Center" FontSize="11"
+                                           Foreground="{DynamicResource StorageMutedTextBrush}" />
+                                <ToggleButton Margin="5,0" VerticalAlignment="Center"
+                                              IsChecked="{Binding IsPriceForWholeContainer}"
+                                              Style="{StaticResource MaterialDesignSwitchToggleButton}"
+                                              AutomationProperties.Name="Цена за весь контейнер" />
+                                <TextBlock Text="За контейнер" VerticalAlignment="Center" FontSize="11"
+                                           Foreground="{DynamicResource StorageMutedTextBrush}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Grid.Row="3" Margin="0,12,0,0">
+                            <TextBlock Text="Тип упаковки" Style="{StaticResource FormLabel}" />
+                            <ComboBox ItemsSource="{Binding PackageTypes}" SelectedItem="{Binding SelectedPackageType}"
+                                      DisplayMemberPath="Name" AutomationProperties.Name="Тип упаковки"
+                                      Style="{StaticResource LookupComboBox}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="3" Grid.Column="2" Margin="0,12,0,0"
+                                    Visibility="{Binding NeedsPackageStep, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="Шаг" Style="{StaticResource FormLabel}" />
+                            <TextBox AutomationProperties.Name="Шаг ленты/катушки"
+                                     Text="{Binding PackageStep, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="4" Margin="0,12,0,0">
+                            <StackPanel.Resources>
+                                <CollectionViewSource x:Key="CellsByAddress" Source="{Binding Cells}">
+                                    <CollectionViewSource.GroupDescriptions>
+                                        <PropertyGroupDescription PropertyName="Address" />
+                                    </CollectionViewSource.GroupDescriptions>
+                                </CollectionViewSource>
+                            </StackPanel.Resources>
+                            <TextBlock Text="Ячейка" Style="{StaticResource FormLabel}" />
+                            <ComboBox ItemsSource="{Binding Source={StaticResource CellsByAddress}}" SelectedItem="{Binding SelectedCell}"
+                                      DisplayMemberPath="Name" AutomationProperties.Name="Ячейка"
+                                      Style="{StaticResource LookupComboBox}">
+                                <ComboBox.GroupStyle>
+                                    <GroupStyle>
+                                        <GroupStyle.HeaderTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Margin="8,8,0,2" Text="{Binding Name}" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource StorageMutedTextBrush}" />
+                                            </DataTemplate>
+                                        </GroupStyle.HeaderTemplate>
+                                    </GroupStyle>
+                                </ComboBox.GroupStyle>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Row="4" Grid.Column="2" Margin="0,12,0,0">
+                            <TextBlock Text="Фильтр по ячейке или адресу" Style="{StaticResource FormLabel}" />
+                            <TextBox AutomationProperties.Name="Фильтр по ячейке или адресу"
+                                     Text="{Binding CellSearch, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <Grid Grid.Row="5" Grid.ColumnSpan="3" Margin="0,12,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Описание" Style="{StaticResource FormLabel}" />
+                            <TextBox x:Name="ContainerDescription" Grid.Row="1"
+                                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                     VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Описание контейнера"
+                                     Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource StorageOutlinedTextBoxStyle}">
+                                        <Setter Property="MinHeight" Value="118" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsExpanded, ElementName=DocumentPanel}" Value="True">
+                                                <Setter Property="MinHeight" Value="74" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                        </Grid>
+                    </Grid>
+                </ScrollViewer>
+
+                <Expander x:Name="DocumentPanel" Grid.Row="1" Margin="0,14,0,0"
+                          Header="Документ (необязательно)" HorizontalContentAlignment="Stretch">
+                    <TabControl Margin="0,6,0,0" SelectedIndex="{Binding DocumentModeIndex, Mode=TwoWay}">
+                        <TabItem Header="Без документа" />
+                        <TabItem Header="Выбрать документ">
+                            <StackPanel Margin="0,12,0,4">
+                                <DockPanel>
+                                    <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Text="Поиск по названию"
+                                               Foreground="{DynamicResource StorageTextBrush}" />
+                                    <TextBox AutomationProperties.Name="Поиск по названию документа"
+                                             Text="{Binding DocumentSearch, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+                                <TextBlock Margin="0,4,0,0" Text="{Binding DocumentStatus}" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding DocumentStatus}" Foreground="{DynamicResource StorageMutedTextBrush}" />
+                                <Border x:Name="DocumentListFrame" Margin="0,6,0,0"
+                                        BorderBrush="{DynamicResource StorageOutlineBrush}" BorderThickness="1" ClipToBounds="True">
+                                    <ListBox x:Name="DocumentList" Height="192" Style="{StaticResource LookupList}"
+                                             ItemsSource="{Binding Documents}" SelectedItem="{Binding SelectedDocument}" DisplayMemberPath="Name" />
+                                </Border>
+                            </StackPanel>
+                        </TabItem>
+                        <TabItem Header="Прикрепить файл">
+                            <Grid Margin="0,12,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="1.25*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <Button Height="34" HorizontalAlignment="Left"
+                                            Content="Выбрать файл…" Style="{StaticResource StorageSecondaryButtonStyle}"
+                                            Click="OnPickDocumentFile" />
+                                    <TextBlock Margin="0,6,0,12" Text="{Binding AttachmentName}" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding AttachmentName}" Foreground="{DynamicResource StorageTextBrush}" />
+                                    <TextBlock Text="Тип документа" Style="{StaticResource FormLabel}" />
+                                    <ComboBox ItemsSource="{Binding DocumentTypes}" SelectedItem="{Binding SelectedDocumentType}"
+                                              DisplayMemberPath="Name" AutomationProperties.Name="Тип документа" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Описание документа" Style="{StaticResource FormLabel}" />
+                                    <TextBox Height="118" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                             VerticalScrollBarVisibility="Auto" Style="{StaticResource StorageOutlinedTextBoxStyle}"
+                                             Text="{Binding DocumentDescription, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="Описание документа" />
+                                </StackPanel>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                </Expander>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" Grid.Column="2" IsEnabled="{Binding CanEditForm}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="3.6*" MinHeight="252" MaxHeight="384" />
+                <RowDefinition Height="14" />
+                <RowDefinition Height="1.4*" MinHeight="145" />
+            </Grid.RowDefinitions>
+            <Border Padding="14" Style="{StaticResource StorageCardStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <CheckBox DockPanel.Dock="Left" Content="Годен до" IsChecked="{Binding UseExpiryDate}" />
+                        <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                   Text="{Binding DateExpired, StringFormat={}{0:dd.MM.yyyy}}"
+                                   Foreground="{DynamicResource StorageMutedTextBrush}"
+                                   Visibility="{Binding UseExpiryDate, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </DockPanel>
+                    <Viewbox x:Name="ExpiryCalendarViewbox" Grid.Row="1" Margin="0,8,0,0"
+                             MaxHeight="320" Stretch="Uniform">
+                        <Calendar Language="ru-RU" IsEnabled="{Binding UseExpiryDate}"
+                                  AutomationProperties.Name="Дата окончания срока годности"
+                                  SelectedDate="{Binding DateExpired}" />
+                    </Viewbox>
+                </Grid>
+            </Border>
+            <Border Grid.Row="2" Padding="14" Style="{StaticResource StorageCardStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Заполненность ячейки" Style="{StaticResource FormLabel}" />
+                        <TextBlock Text="{Binding SelectedCell.Label}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource StorageMutedTextBrush}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Text="{Binding CellCapacityHint}" TextWrapping="Wrap"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{DynamicResource StorageMutedTextBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasCellCapacity}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Grid Grid.Row="1" Margin="0,8,0,0" Visibility="{Binding HasCellCapacity, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Viewbox MaxWidth="112" MaxHeight="112" Stretch="Uniform">
+                            <Grid Width="96" Height="96">
+                                <Ellipse Margin="4" Stroke="{DynamicResource StorageOutlineBrush}" StrokeThickness="4" />
+                                <ProgressBar Width="96" Height="96" Maximum="100"
+                                             Value="{Binding CellCapacityPercent, Mode=OneWay}"
+                                             Style="{StaticResource MaterialDesignCircularProgressBar}"
+                                             Foreground="{DynamicResource StorageAccentBrush}" />
+                                <TextBlock Text="{Binding CellCapacityPercentText}" HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" FontWeight="SemiBold" FontSize="15"
+                                           Foreground="{DynamicResource StorageTextBrush}" />
+                            </Grid>
+                        </Viewbox>
+                        <TextBlock Grid.Row="1" Margin="0,8,0,0" Text="{Binding CellCapacity}" TextWrapping="Wrap"
+                                   HorizontalAlignment="Center" Foreground="{DynamicResource StorageMutedTextBrush}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,10,0,4">
+            <TextBlock Text="Загрузка справочников…" Foreground="{DynamicResource StorageMutedTextBrush}"
+                       Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <TextBlock Text="Сохранение контейнера…" Foreground="{DynamicResource StorageMutedTextBrush}"
+                       Visibility="{Binding IsSaving, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource StorageDangerBrush}"
+                       Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        </StackPanel>
+        <Button Grid.Row="3" Content="Добавить контейнер" Height="38" Style="{StaticResource StoragePrimaryButtonStyle}"
+                Command="{Binding SaveCommand}" />
+        <Button Grid.Row="3" Grid.Column="2" Content="Отмена" Height="38" Style="{StaticResource StorageSecondaryButtonStyle}"
+                Command="{Binding DataContext.ShowContainersCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+    </Grid>
+</UserControl>

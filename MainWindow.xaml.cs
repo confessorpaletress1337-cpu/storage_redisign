@@ -16,6 +16,10 @@ public partial class MainWindow : MetroWindow
         InitializeComponent();
         DataContext = viewModel;
         Loaded += OnLoaded;
+        Closing += (_, args) =>
+        {
+            if (viewModel.AddContainerPage is { IsSaving: true }) args.Cancel = true;
+        };
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)

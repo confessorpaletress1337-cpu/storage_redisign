@@ -32,6 +32,10 @@ public interface IApiService
     Task<IReadOnlyList<PackageTypeDto>> GetPackageTypesAsync(CancellationToken cancellationToken = default);
     Task EditContainerAsync(int containerId, UpdateContainerEditableFieldsRequest request,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ElementOption>> GetElementsAsync(string name, string? subtype,
+        CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ElementSubtypeOption>> GetElementSubtypesAsync(CancellationToken cancellationToken = default);
+    Task<int?> AddContainerAsync(AddContainerRequest request, CancellationToken cancellationToken = default);
 }
 
 public sealed class ApiService : IApiService, IDisposable
@@ -180,47 +184,17 @@ public sealed class ApiService : IApiService, IDisposable
         MultipartFormDataContent form = new();
         try
         {
-            AddNumber("ContainerId", containerId);
-            AddNumber("UserId", userId);
+            AddNumber(form, "ContainerId", containerId);
+            AddNumber(form, "UserId", userId);
             if (operation != ContainerDocumentOperation.CancelReservation)
             {
                 if (count is not int quantity || quantity <= 0)
                 {
                     throw new ArgumentOutOfRangeException(nameof(count), "Укажите количество больше нуля.");
                 }
-                AddNumber("Count", quantity);
+                AddNumber(form, "Count", quantity);
             }
-
-            if (document.ExistingDocument is { } existing)
-            {
-                AddNumber("Document.Id", existing.Id);
-                AddText("Document.Name", existing.Name);
-                AddText("Document.Description", existing.Description);
-                AddText("Document.Filename", existing.Filename);
-            }
-            else if (document.FilePath is { } path && document.TypeId is int typeId)
-            {
-                string filename = Path.GetFileName(path);
-                AddNumber("Document.TypeId", typeId);
-                AddText("Document.Name", Path.GetFileNameWithoutExtension(filename));
-                AddText("Document.Description", document.Description);
-                AddText("Document.Filename", filename);
-                var file = new StreamContent(File.OpenRead(path));
-                try
-                {
-                    file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-                    form.Add(file, "Document.File", filename);
-                }
-                catch
-                {
-                    file.Dispose();
-                    throw;
-                }
-            }
-            else
-            {
-                throw new InvalidOperationException("Выберите документ или прикрепите файл с указанием типа.");
-            }
+            AddDocumentFields(form, document);
             return form;
         }
         catch
@@ -228,9 +202,46 @@ public sealed class ApiService : IApiService, IDisposable
             form.Dispose();
             throw;
         }
+    }
 
-        void AddText(string key, string? value) => form.Add(new StringContent(value ?? string.Empty), key);
-        void AddNumber(string key, int value) => AddText(key, value.ToString(CultureInfo.InvariantCulture));
+    private static void AddText(MultipartFormDataContent form, string key, string? value) =>
+        form.Add(new StringContent(value ?? string.Empty), key);
+
+    private static void AddNumber(MultipartFormDataContent form, string key, int value) =>
+        AddText(form, key, value.ToString(CultureInfo.InvariantCulture));
+
+    private static void AddDocumentFields(MultipartFormDataContent form, ContainerOperationDocument document)
+    {
+        if (document.ExistingDocument is { Id: > 0 } existing)
+        {
+            AddNumber(form, "Document.Id", existing.Id);
+            AddText(form, "Document.Name", existing.Name);
+            AddText(form, "Document.Description", existing.Description);
+            AddText(form, "Document.Filename", existing.Filename);
+            return;
+        }
+
+        if (document.FilePath is not { Length: > 0 } path || document.TypeId is not int typeId || typeId <= 0)
+        {
+            throw new InvalidOperationException("Выберите документ или прикрепите файл с указанием типа.");
+        }
+
+        string filename = Path.GetFileName(path);
+        AddNumber(form, "Document.TypeId", typeId);
+        AddText(form, "Document.Name", Path.GetFileNameWithoutExtension(filename));
+        AddText(form, "Document.Description", document.Description);
+        AddText(form, "Document.Filename", filename);
+        var file = new StreamContent(File.OpenRead(path));
+        try
+        {
+            file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            form.Add(file, "Document.File", filename);
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
     }
 
     public async Task<IReadOnlyList<CellOption>> GetCellsAsync(CancellationToken cancellationToken = default)
@@ -240,7 +251,7 @@ public sealed class ApiService : IApiService, IDisposable
             cancellationToken);
         return addresses.OrderBy(address => address.Name)
             .SelectMany(address => address.Cells.OrderBy(cell => cell.Name)
-                .Select(cell => new CellOption(cell.Id, cell.Name, address.Name)))
+                .Select(cell => new CellOption(cell.Id, cell.Name, address.Name, cell.CurrentProgress, cell.ProgressMax)))
             .ToArray();
     }
 
@@ -258,6 +269,71 @@ public sealed class ApiService : IApiService, IDisposable
             {
                 Content = JsonContent.Create(request)
             }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ElementOption>> GetElementsAsync(
+        string name, string? subtype, CancellationToken cancellationToken = default)
+    {
+        List<string> filters = [];
+        if (!string.IsNullOrWhiteSpace(subtype)) filters.Add("ElementSubtypeName==" + EscapeFilter(subtype));
+        if (!string.IsNullOrWhiteSpace(name)) filters.Add("Name@=*" + EscapeFilter(name.Trim()));
+        return await PostAsync<List<ElementOption>>("api/Element/GetAllFilteredElements",
+            new SortRequestDto { Sorts = "Name", Filters = string.Join(",", filters) }, cancellationToken);
+
+        static string EscapeFilter(string value) => value.Replace(",", @"\,").Replace("|", @"\|");
+    }
+
+    public async Task<IReadOnlyList<ElementSubtypeOption>> GetElementSubtypesAsync(CancellationToken cancellationToken = default) =>
+        await PostAsync<List<ElementSubtypeOption>>("api/ElementSubtype/GetFilteredElementSubtypes",
+            new SortRequestDto { Sorts = "Name" }, cancellationToken);
+
+    public async Task<int?> AddContainerAsync(AddContainerRequest request, CancellationToken cancellationToken = default)
+    {
+        if (_authState.UserId is not int userId || userId <= 0)
+        {
+            throw new InvalidOperationException("Не удалось определить пользователя для операции.");
+        }
+
+        using HttpResponseMessage response = await SendAsync(() => new(HttpMethod.Post, "api/Container/Add")
+        {
+            Content = CreateAddContainerContent(request, userId)
+        }, cancellationToken);
+
+        // The donor server returns only Success and Message, so there may be no ID to select after saving.
+        var result = await response.Content.ReadFromJsonAsync<AddContainerResult>(cancellationToken: cancellationToken);
+        if (result is not { Success: true })
+        {
+            throw new InvalidOperationException(result?.Message ?? "API не подтвердил добавление контейнера.");
+        }
+        return result.ContainerId is > 0 ? result.ContainerId : null;
+    }
+
+    private sealed record AddContainerResult(bool Success, string? Message, int? ContainerId);
+
+    private static MultipartFormDataContent CreateAddContainerContent(AddContainerRequest request, int userId)
+    {
+        MultipartFormDataContent form = new();
+        try
+        {
+            AddNumber(form, "ElementId", request.ElementId);
+            AddNumber(form, "CellId", request.CellId);
+            AddNumber(form, "Count", request.Count);
+            AddNumber(form, "UserId", userId);
+            AddNumber(form, "PackageTypeId", request.PackageTypeId);
+            AddNumber(form, "IsDefected", request.IsDefected ? 1 : 0);
+            AddText(form, "Description", request.Description);
+            if (request.PackageStep is decimal step) AddText(form, "PackageStep", step.ToString(CultureInfo.InvariantCulture));
+            if (request.Price is decimal price) AddText(form, "Price", price.ToString(CultureInfo.InvariantCulture));
+            if (request.Article is int article) AddNumber(form, "Article", article);
+            if (request.DateExpired is DateTime expires) AddText(form, "DateExpired", expires.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            if (request.Document is { } document) AddDocumentFields(form, document);
+            return form;
+        }
+        catch
+        {
+            form.Dispose();
+            throw;
+        }
     }
 
     private async Task<T> PostAsync<T>(

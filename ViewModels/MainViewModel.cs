@@ -42,6 +42,9 @@ public sealed class MainViewModel : ViewModelBase
     private AsyncRelayCommand? _issueContainerCommand;
     private AsyncRelayCommand? _cancelReservationCommand;
     private AsyncRelayCommand? _editContainerCommand;
+    private RelayCommand? _openAddContainerCommand;
+    private RelayCommand? _showContainersCommand;
+    private AddContainerViewModel? _addContainerPage;
 
     private ContainerWithDetailDto? _selectedContainer;
     private ContainerWithDetailDto? _priceTarget;
@@ -118,7 +121,7 @@ public sealed class MainViewModel : ViewModelBase
 
     public ICommand ExportExcelCommand => _exportExcelCommand ??=
         _commandFactory.CreateCommand(ExportExcelAsync, "Экспорт в Excel", ShowError,
-            () => !IsLoading && !ContainersView.IsEmpty);
+            () => IsRegistryVisible && !IsLoading && !ContainersView.IsEmpty);
 
     public ICommand OpenPriceEditorCommand => _openPriceEditorCommand ??=
         _commandFactory.CreateCommand(OpenPriceEditor, () => SelectedContainer is not null && CanStartContainerAction);
@@ -148,6 +151,20 @@ public sealed class MainViewModel : ViewModelBase
     public ICommand EditContainerCommand => _editContainerCommand ??=
         _commandFactory.CreateCommand(() => RunContainerActionAsync(_containerDialogs.ShowEdit),
             "Редактирование контейнера", ShowError, () => CanStartContainerAction && CanEditSelectedContainer);
+
+    public ICommand OpenAddContainerCommand => _openAddContainerCommand ??=
+        _commandFactory.CreateCommand(OpenAddContainer, () => IsRegistryVisible && !IsLoading && !IsSavingPrice && !_isRunningContainerAction);
+
+    public ICommand ShowContainersCommand => _showContainersCommand ??=
+        _commandFactory.CreateCommand(CloseAddContainer, () => AddContainerPage is { IsSaving: false });
+
+    public AddContainerViewModel? AddContainerPage
+    {
+        get => _addContainerPage;
+        private set => Set(ref _addContainerPage, value);
+    }
+
+    public bool IsRegistryVisible => AddContainerPage is null;
 
     public bool IsSelectedContainerActive => SelectedContainer is { IsActive: 1 };
     public bool CanReserveSelectedContainer => SelectedContainer is { IsActive: 1, IsReserved: 0 };
@@ -348,17 +365,18 @@ public sealed class MainViewModel : ViewModelBase
 
     public Task LoadAsync() => ReloadContainersAsync();
 
-    private Task ReloadContainersAsync(ContainerWithDetailDto? changedContainer = null)
+    private Task ReloadContainersAsync(ContainerWithDetailDto? changedContainer = null, int? createdContainerId = null)
     {
         _refreshCountersPending = true;
-        return ScheduleContainerLoad(0, changedContainer);
+        return ScheduleContainerLoad(0, changedContainer, createdContainerId);
     }
 
-    private Task ScheduleContainerLoad(int delayMs, ContainerWithDetailDto? changedContainer = null) =>
+    private Task ScheduleContainerLoad(int delayMs, ContainerWithDetailDto? changedContainer = null, int? createdContainerId = null) =>
         _taskExecutionService.ExecuteWithDebounceAsync(
-            ContainerLoadKey, token => LoadContainersAsync(token, changedContainer), delayMs, ContainerLoadOperation, ShowError);
+            ContainerLoadKey, token => LoadContainersAsync(token, changedContainer, createdContainerId),
+            delayMs, ContainerLoadOperation, ShowError);
 
-    private async Task LoadContainersAsync(CancellationToken cancellationToken, ContainerWithDetailDto? changedContainer)
+    private async Task LoadContainersAsync(CancellationToken cancellationToken, ContainerWithDetailDto? changedContainer, int? createdContainerId)
     {
         try
         {
@@ -391,7 +409,8 @@ public sealed class MainViewModel : ViewModelBase
             }
 
             var visibleContainers = ContainersView.Cast<ContainerWithDetailDto>();
-            ContainerWithDetailDto? resultRow = null;
+            ContainerWithDetailDto? resultRow = createdContainerId is int newId
+                ? visibleContainers.FirstOrDefault(container => container.Id == newId) : null;
             if (changedContainer is { Name: int name })
             {
                 resultRow = loaded.Where(row => row.Name == name && row.IsActive == 1)
@@ -645,6 +664,34 @@ public sealed class MainViewModel : ViewModelBase
     private Task ExportExcelAsync() =>
         _excelExportService.ExportContainersToExcelAsync(ContainersView.Cast<ContainerWithDetailDto>().ToArray());
 
+    private void OpenAddContainer()
+    {
+        var page = new AddContainerViewModel(_apiService, _taskExecutionService, _commandFactory, OnContainerAddedAsync);
+        page.PropertyChanged += OnAddContainerPropertyChanged;
+        AddContainerPage = page;
+        page.LoadCommand.Execute(null);
+    }
+
+    private void CloseAddContainer()
+    {
+        if (AddContainerPage is not { IsSaving: false } page) return;
+        page.PropertyChanged -= OnAddContainerPropertyChanged;
+        AddContainerPage = null;
+        page.Dispose();
+    }
+
+    private Task OnContainerAddedAsync(int? id)
+    {
+        CloseAddContainer();
+        return ReloadContainersAsync(createdContainerId: id);
+    }
+
+    private void OnAddContainerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AddContainerViewModel.IsSaving))
+            _showContainersCommand?.RaiseCanExecuteChanged();
+    }
+
     private bool CanCopyElementName() =>
         CanStartContainerAction && SelectedContainer is { IsActive: 1 } container
         && !string.IsNullOrWhiteSpace(container.ElementName);
@@ -769,6 +816,7 @@ public sealed class MainViewModel : ViewModelBase
 
     private void RefreshContainerActionCommands()
     {
+        _openAddContainerCommand?.RaiseCanExecuteChanged();
         _openPriceEditorCommand?.RaiseCanExecuteChanged();
         _copyElementNameCommand?.RaiseCanExecuteChanged();
         _cancelPriceEditCommand?.RaiseCanExecuteChanged();
@@ -808,6 +856,12 @@ public sealed class MainViewModel : ViewModelBase
 
         switch (propertyName)
         {
+            case nameof(AddContainerPage):
+                OnPropertyChanged(nameof(IsRegistryVisible));
+                _openAddContainerCommand?.RaiseCanExecuteChanged();
+                _showContainersCommand?.RaiseCanExecuteChanged();
+                _exportExcelCommand?.RaiseCanExecuteChanged();
+                break;
             case nameof(PriceInput):
             case nameof(PriceModeIndex):
                 PriceError = string.Empty;

@@ -46,11 +46,26 @@
             </Setter>
         </Style>
 
-        <Style x:Key="ActiveSidebarItemStyle"
+        <Style x:Key="RegistrySidebarItemStyle"
                TargetType="Button"
                BasedOn="{StaticResource SidebarItemStyle}">
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="Background" Value="{DynamicResource StorageBrandMidBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRegistryVisible}" Value="True">
+                    <Setter Property="Foreground" Value="White" />
+                    <Setter Property="Background" Value="{DynamicResource StorageBrandMidBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="AddContainerSidebarItemStyle"
+               TargetType="Button"
+               BasedOn="{StaticResource SidebarItemStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRegistryVisible}" Value="False">
+                    <Setter Property="Foreground" Value="White" />
+                    <Setter Property="Background" Value="{DynamicResource StorageBrandMidBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="CompactIconButtonStyle"
@@ -447,7 +462,7 @@
                                FontWeight="Bold"
                                Foreground="{DynamicResource StorageMutedTextBrush}" />
 
-                    <Button Style="{StaticResource ActiveSidebarItemStyle}">
+                    <Button Style="{StaticResource RegistrySidebarItemStyle}" Command="{Binding ShowContainersCommand}">
                         <StackPanel Orientation="Horizontal">
                             <materialDesign:PackIcon Width="20" Height="20" Kind="PackageVariantClosed" />
                             <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="Контейнеры" FontWeight="SemiBold" />
@@ -475,78 +490,80 @@
                         </StackPanel>
                     </Button>
 
-                    <Separator Margin="22,16" Background="{DynamicResource StorageOutlineBrush}" />
+                    <StackPanel Visibility="{Binding IsRegistryVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Separator Margin="22,16" Background="{DynamicResource StorageOutlineBrush}" />
 
-                    <TextBlock Margin="24,0,0,8"
-                               Text="ФИЛЬТРЫ"
-                               FontSize="9"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource StorageMutedTextBrush}" />
+                        <TextBlock Margin="24,0,0,8"
+                                   Text="ФИЛЬТРЫ"
+                                   FontSize="9"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource StorageMutedTextBrush}" />
 
-                    <Expander Header="Поиск по элементу"
-                              Style="{StaticResource SidebarFilterExpanderStyle}">
-                        <TextBox Margin="0,8,0,10"
-                                 Text="{Binding ElementFilter, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource FilterTextBoxStyle}" />
-                    </Expander>
-
-                    <Expander Header="Поиск по имени ячейки"
-                              Style="{StaticResource SidebarFilterExpanderStyle}">
-                        <TextBox Margin="0,8,0,10"
-                                 Text="{Binding CellFilter, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource FilterTextBoxStyle}" />
-                    </Expander>
-
-                    <Expander Header="Поиск по номеру контейнера"
-                              Style="{StaticResource SidebarFilterExpanderStyle}">
-                        <TextBox Margin="0,8,0,10"
-                                 Text="{Binding ContainerNumberFilter, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource FilterTextBoxStyle}" />
-                    </Expander>
-
-                    <Expander Header="Поиск по артикулу"
-                              Style="{StaticResource SidebarFilterExpanderStyle}">
-                        <TextBox Margin="0,8,0,10"
-                                 Text="{Binding ArticleFilter, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource FilterTextBoxStyle}" />
-                    </Expander>
-
-                    <Expander Header="Поиск по описанию"
-                              Style="{StaticResource SidebarFilterExpanderStyle}">
-                        <TextBox Margin="0,8,0,10"
-                                 Text="{Binding DescriptionFilter, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource FilterTextBoxStyle}" />
-                    </Expander>
-
-                    <Expander Header="Поиск по документу"
-                              Style="{StaticResource SidebarFilterExpanderStyle}">
-                        <StackPanel Margin="0,8,0,10">
-                            <ComboBox Height="36"
-                                      Padding="8,0"
-                                      ItemsSource="{Binding DocumentTypes}"
-                                      SelectedItem="{Binding SelectedDocumentType}"
-                                      DisplayMemberPath="Name" />
-                            <TextBox Margin="0,7,0,0"
-                                     Text="{Binding DocumentNameFilter, UpdateSourceTrigger=PropertyChanged}"
-                                     IsEnabled="{Binding HasSelectedDocumentType}"
+                        <Expander Header="Поиск по элементу"
+                                  Style="{StaticResource SidebarFilterExpanderStyle}">
+                            <TextBox Margin="0,8,0,10"
+                                     Text="{Binding ElementFilter, UpdateSourceTrigger=PropertyChanged}"
                                      Style="{StaticResource FilterTextBoxStyle}" />
-                            <ListBox Margin="0,7,0,0"
-                                     MaxHeight="320"
-                                     PreviewMouseLeftButtonDown="OnDocumentListMouseLeftButtonDown"
-                                     ItemsSource="{Binding Documents}"
-                                     SelectedItem="{Binding SelectedDocument}"
-                                     DisplayMemberPath="Name"
-                                     BorderBrush="{DynamicResource StorageOutlineBrush}"
-                                     BorderThickness="1"
-                                     Visibility="{Binding HasSelectedDocumentType, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                        </StackPanel>
-                    </Expander>
+                        </Expander>
 
-                    <Button Margin="12,12,12,0"
-                            Height="38"
-                            Content="Очистить фильтры"
-                            Command="{Binding ClearFiltersCommand}"
-                            Style="{StaticResource StorageSecondaryButtonStyle}" />
+                        <Expander Header="Поиск по имени ячейки"
+                                  Style="{StaticResource SidebarFilterExpanderStyle}">
+                            <TextBox Margin="0,8,0,10"
+                                     Text="{Binding CellFilter, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource FilterTextBoxStyle}" />
+                        </Expander>
+
+                        <Expander Header="Поиск по номеру контейнера"
+                                  Style="{StaticResource SidebarFilterExpanderStyle}">
+                            <TextBox Margin="0,8,0,10"
+                                     Text="{Binding ContainerNumberFilter, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource FilterTextBoxStyle}" />
+                        </Expander>
+
+                        <Expander Header="Поиск по артикулу"
+                                  Style="{StaticResource SidebarFilterExpanderStyle}">
+                            <TextBox Margin="0,8,0,10"
+                                     Text="{Binding ArticleFilter, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource FilterTextBoxStyle}" />
+                        </Expander>
+
+                        <Expander Header="Поиск по описанию"
+                                  Style="{StaticResource SidebarFilterExpanderStyle}">
+                            <TextBox Margin="0,8,0,10"
+                                     Text="{Binding DescriptionFilter, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource FilterTextBoxStyle}" />
+                        </Expander>
+
+                        <Expander Header="Поиск по документу"
+                                  Style="{StaticResource SidebarFilterExpanderStyle}">
+                            <StackPanel Margin="0,8,0,10">
+                                <ComboBox Height="36"
+                                          Padding="8,0"
+                                          ItemsSource="{Binding DocumentTypes}"
+                                          SelectedItem="{Binding SelectedDocumentType}"
+                                          DisplayMemberPath="Name" />
+                                <TextBox Margin="0,7,0,0"
+                                         Text="{Binding DocumentNameFilter, UpdateSourceTrigger=PropertyChanged}"
+                                         IsEnabled="{Binding HasSelectedDocumentType}"
+                                         Style="{StaticResource FilterTextBoxStyle}" />
+                                <ListBox Margin="0,7,0,0"
+                                         MaxHeight="320"
+                                         PreviewMouseLeftButtonDown="OnDocumentListMouseLeftButtonDown"
+                                         ItemsSource="{Binding Documents}"
+                                         SelectedItem="{Binding SelectedDocument}"
+                                         DisplayMemberPath="Name"
+                                         BorderBrush="{DynamicResource StorageOutlineBrush}"
+                                         BorderThickness="1"
+                                         Visibility="{Binding HasSelectedDocumentType, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            </StackPanel>
+                        </Expander>
+
+                        <Button Margin="12,12,12,0"
+                                Height="38"
+                                Content="Очистить фильтры"
+                                Command="{Binding ClearFiltersCommand}"
+                                Style="{StaticResource StorageSecondaryButtonStyle}" />
+                    </StackPanel>
 
                     <Separator Margin="22,16" Background="{DynamicResource StorageOutlineBrush}" />
 
@@ -556,7 +573,7 @@
                                FontWeight="Bold"
                                Foreground="{DynamicResource StorageMutedTextBrush}" />
 
-                    <Button Style="{StaticResource SidebarItemStyle}">
+                    <Button Style="{StaticResource AddContainerSidebarItemStyle}" Command="{Binding OpenAddContainerCommand}">
                         <StackPanel Orientation="Horizontal">
                             <materialDesign:PackIcon Width="20" Height="20" Kind="PlusBoxOutline" />
                             <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="Добавить контейнер" />
@@ -621,7 +638,24 @@
                       Panel.ZIndex="2"
                       Style="{StaticResource StorageGridSplitterStyle}" />
 
-        <Grid Grid.Column="2" Margin="24,20,24,24">
+        <ContentControl Grid.Column="2" Margin="24,20,24,24" Content="{Binding AddContainerPage}"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <ContentControl.Style>
+                <Style TargetType="ContentControl">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsRegistryVisible}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ContentControl.Style>
+            <ContentControl.ContentTemplate>
+                <DataTemplate><controls:AddContainerView /></DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+
+        <Grid Grid.Column="2" Margin="24,20,24,24"
+              Visibility="{Binding IsRegistryVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />

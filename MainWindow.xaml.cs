@@ -1,4 +1,5 @@
 using MahApps.Metro.Controls;
+using MaterialDesignThemes.Wpf;
 using StorageClient.Redesign.DTOs;
 using StorageClient.Redesign.ViewModels;
 using System.Windows;
@@ -16,9 +17,10 @@ public partial class MainWindow : MetroWindow
         InitializeComponent();
         DataContext = viewModel;
         Loaded += OnLoaded;
+        WorkspaceDialogHost.PreviewKeyDown += OnWorkspaceDialogPreviewKeyDown;
         Closing += (_, args) =>
         {
-            if (viewModel.IsWorkspaceSaving) args.Cancel = true;
+            if (viewModel.IsWorkspaceSaving || viewModel.IsWorkspaceConfirmationOpen) args.Cancel = true;
         };
     }
 
@@ -31,6 +33,14 @@ public partial class MainWindow : MetroWindow
 
         _isLoaded = true;
         await ((MainViewModel)DataContext).LoadInitialAsync();
+    }
+
+    private static void OnWorkspaceDialogPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || sender is not DialogHost { CurrentSession: { } session }) return;
+
+        e.Handled = true;
+        session.Close(false);
     }
 
     private void OnDocumentListMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

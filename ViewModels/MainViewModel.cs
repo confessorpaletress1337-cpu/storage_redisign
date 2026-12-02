@@ -42,11 +42,12 @@ public sealed class MainViewModel : ViewModelBase
     private AsyncRelayCommand? _issueContainerCommand;
     private AsyncRelayCommand? _cancelReservationCommand;
     private AsyncRelayCommand? _editContainerCommand;
-    private RelayCommand? _openAddContainerCommand;
-    private RelayCommand? _openAddElementCommand;
-    private RelayCommand? _openConstructorCommand;
-    private RelayCommand? _showContainersCommand;
+    private AsyncRelayCommand? _openAddContainerCommand;
+    private AsyncRelayCommand? _openAddElementCommand;
+    private AsyncRelayCommand? _openConstructorCommand;
+    private AsyncRelayCommand? _showContainersCommand;
     private ViewModelBase? _workspacePage;
+    private bool _isWorkspaceConfirmationOpen;
 
     private ContainerWithDetailDto? _selectedContainer;
     private ContainerWithDetailDto? _priceTarget;
@@ -155,16 +156,20 @@ public sealed class MainViewModel : ViewModelBase
             "Редактирование контейнера", ShowError, () => CanStartContainerAction && CanEditSelectedContainer);
 
     public ICommand OpenAddContainerCommand => _openAddContainerCommand ??=
-        _commandFactory.CreateCommand(OpenAddContainer, CanOpenWorkspacePage<AddContainerViewModel>);
+        _commandFactory.CreateCommand(OpenAddContainerAsync, "Открытие формы контейнера", ShowError,
+            CanOpenWorkspacePage<AddContainerViewModel>);
 
     public ICommand OpenAddElementCommand => _openAddElementCommand ??=
-        _commandFactory.CreateCommand(OpenAddElement, CanOpenWorkspacePage<AddElementViewModel>);
+        _commandFactory.CreateCommand(OpenAddElementAsync, "Открытие формы элемента", ShowError,
+            CanOpenWorkspacePage<AddElementViewModel>);
 
     public ICommand OpenConstructorCommand => _openConstructorCommand ??=
-        _commandFactory.CreateCommand(OpenConstructor, CanOpenWorkspacePage<ConstructorViewModel>);
+        _commandFactory.CreateCommand(OpenConstructorAsync, "Открытие конструктора", ShowError,
+            CanOpenWorkspacePage<ConstructorViewModel>);
 
     public ICommand ShowContainersCommand => _showContainersCommand ??=
-        _commandFactory.CreateCommand(CloseWorkspacePage, () => !IsRegistryVisible && !IsWorkspaceSaving);
+        _commandFactory.CreateCommand(CloseWorkspacePageAsync, "Возврат к контейнерам", ShowError,
+            () => !IsRegistryVisible && !IsWorkspaceSaving && !IsWorkspaceConfirmationOpen);
 
     public ViewModelBase? WorkspacePage
     {
@@ -177,6 +182,12 @@ public sealed class MainViewModel : ViewModelBase
     public bool IsAddingContainer => WorkspacePage is AddContainerViewModel;
     public bool IsAddingElement => WorkspacePage is AddElementViewModel;
     public bool IsConstructorOpen => WorkspacePage is ConstructorViewModel;
+    public bool IsWorkspaceConfirmationOpen
+    {
+        get => _isWorkspaceConfirmationOpen;
+        private set => Set(ref _isWorkspaceConfirmationOpen, value);
+    }
+
     public bool IsWorkspaceSaving => WorkspacePage switch
     {
         AddContainerViewModel page => page.IsSaving,
@@ -186,12 +197,12 @@ public sealed class MainViewModel : ViewModelBase
     };
 
     private bool CanOpenWorkspacePage<T>() where T : ViewModelBase =>
-        WorkspacePage is not T && !IsWorkspaceSaving && !IsSavingPrice && !_isRunningContainerAction
+        WorkspacePage is not T && !IsWorkspaceSaving && !IsWorkspaceConfirmationOpen && !IsSavingPrice && !_isRunningContainerAction
         && (!IsRegistryVisible || !IsLoading);
 
-    private bool ConfirmWorkspaceNavigation()
+    private async Task<bool> ConfirmWorkspaceNavigationAsync()
     {
-        if (IsWorkspaceSaving) return false;
+        if (IsWorkspaceSaving || IsWorkspaceConfirmationOpen) return false;
         bool hasDraft = WorkspacePage switch
         {
             AddContainerViewModel page => page.HasUnsavedChanges,
@@ -199,7 +210,17 @@ public sealed class MainViewModel : ViewModelBase
             ConstructorViewModel page => page.HasUnsavedChanges,
             _ => false
         };
-        return !hasDraft || _containerDialogs.ConfirmDiscardChanges();
+        if (!hasDraft) return true;
+
+        IsWorkspaceConfirmationOpen = true;
+        try
+        {
+            return await _containerDialogs.ConfirmDiscardChangesAsync();
+        }
+        finally
+        {
+            IsWorkspaceConfirmationOpen = false;
+        }
     }
 
     public bool IsSelectedContainerActive => SelectedContainer is { IsActive: 1 };
@@ -700,23 +721,23 @@ public sealed class MainViewModel : ViewModelBase
     private Task ExportExcelAsync() =>
         _excelExportService.ExportContainersToExcelAsync(ContainersView.Cast<ContainerWithDetailDto>().ToArray());
 
-    private void OpenAddContainer()
+    private async Task OpenAddContainerAsync()
     {
-        if (!CanOpenWorkspacePage<AddContainerViewModel>() || !ConfirmWorkspaceNavigation()) return;
+        if (!CanOpenWorkspacePage<AddContainerViewModel>() || !await ConfirmWorkspaceNavigationAsync()) return;
         var page = new AddContainerViewModel(_apiService, _taskExecutionService, _commandFactory, OnContainerAddedAsync);
         OpenWorkspacePage(page, page.LoadCommand);
     }
 
-    private void OpenAddElement()
+    private async Task OpenAddElementAsync()
     {
-        if (!CanOpenWorkspacePage<AddElementViewModel>() || !ConfirmWorkspaceNavigation()) return;
+        if (!CanOpenWorkspacePage<AddElementViewModel>() || !await ConfirmWorkspaceNavigationAsync()) return;
         var page = new AddElementViewModel(_apiService, _taskExecutionService, _commandFactory, OnElementAdded);
         OpenWorkspacePage(page, page.LoadCommand);
     }
 
-    private void OpenConstructor()
+    private async Task OpenConstructorAsync()
     {
-        if (!CanOpenWorkspacePage<ConstructorViewModel>() || !ConfirmWorkspaceNavigation()) return;
+        if (!CanOpenWorkspacePage<ConstructorViewModel>() || !await ConfirmWorkspaceNavigationAsync()) return;
         var page = new ConstructorViewModel(_apiService, _taskExecutionService, _commandFactory);
         OpenWorkspacePage(page, page.LoadCommand);
     }
@@ -727,9 +748,9 @@ public sealed class MainViewModel : ViewModelBase
         loadCommand.Execute(null);
     }
 
-    private void CloseWorkspacePage()
+    private async Task CloseWorkspacePageAsync()
     {
-        if (WorkspacePage is not null && ConfirmWorkspaceNavigation()) SetWorkspacePage(null);
+        if (WorkspacePage is not null && await ConfirmWorkspaceNavigationAsync()) SetWorkspacePage(null);
     }
 
     private void SetWorkspacePage(ViewModelBase? page)
@@ -930,6 +951,9 @@ public sealed class MainViewModel : ViewModelBase
 
         switch (propertyName)
         {
+            case nameof(IsWorkspaceConfirmationOpen):
+                RefreshWorkspaceCommands();
+                break;
             case nameof(WorkspacePage):
                 OnPropertyChanged(nameof(AddContainerPage));
                 OnPropertyChanged(nameof(IsRegistryVisible));

@@ -423,6 +423,11 @@
         </Style>
     </mah:MetroWindow.Resources>
 
+    <materialDesign:DialogHost x:Name="WorkspaceDialogHost"
+                               Identifier="{x:Static controls:DiscardWorkspaceDialog.HostIdentifier}"
+                               CloseOnClickAway="False"
+                               DialogBackground="Transparent" DialogContentUniformCornerRadius="16"
+                               Style="{StaticResource MaterialDesignEmbeddedDialogHost}">
     <Grid Background="{DynamicResource StorageShellBrush}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="218" MinWidth="200" MaxWidth="360" />
@@ -1267,4 +1272,5 @@
             </Grid>
         </Grid>
     </Grid>
+    </materialDesign:DialogHost>
 </mah:MetroWindow>

@@ -44,4 +44,26 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="16" />
     </Style>
+
+    <Style x:Key="StorageAdminCardTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource StorageTextBrush}" />
+    </Style>
+
+    <Style x:Key="StorageAdminFieldLabel" TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,14,0,4" />
+        <Setter Property="Foreground" Value="{DynamicResource StorageTextBrush}" />
+    </Style>
+
+    <Style x:Key="StorageAdminHint" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource StorageMutedTextBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="StorageAdminDeleteButton" TargetType="Button" BasedOn="{StaticResource StorageSecondaryButtonStyle}">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Foreground" Value="{DynamicResource StorageDangerBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource StorageDangerBrush}" />
+    </Style>
 </ResourceDictionary>

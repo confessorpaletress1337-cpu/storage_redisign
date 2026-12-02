@@ -1,0 +1,202 @@
+<UserControl x:Class="StorageClient.Redesign.Controls.AdminPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:StorageClient.Redesign.Controls"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes">
+    <UserControl.Resources>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource StorageTextBrush}" />
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,14,0,4" />
+            <Setter Property="Foreground" Value="{DynamicResource StorageTextBrush}" />
+        </Style>
+        <Style x:Key="MutedLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource StorageMutedTextBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style TargetType="TabItem" BasedOn="{StaticResource MaterialDesignTabItem}">
+            <Setter Property="MinWidth" Value="80" />
+            <Setter Property="Padding" Value="8,12" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,14">
+            <Button DockPanel.Dock="Right" Content="Обновить справочники" Height="36"
+                    Style="{StaticResource StorageSecondaryButtonStyle}" Command="{Binding ActiveRefreshCommand}" />
+            <TextBlock Text="Администрирование" FontSize="25" FontWeight="SemiBold" VerticalAlignment="Center"
+                       Foreground="{DynamicResource StorageTextBrush}" />
+        </DockPanel>
+        <ProgressBar Grid.Row="1" Height="3" Margin="0,0,0,6" IsIndeterminate="True"
+                     Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+        <TabControl Grid.Row="2" IsEnabled="{Binding CanEdit}" SelectedIndex="{Binding SelectedTabIndex}"
+                    materialDesign:TabAssist.HeaderBehavior="Wrapping">
+            <TabItem Header="Ячейки" IsEnabled="{Binding CanOpenCellsTab}">
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="3*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource StorageCardStyle}" Padding="16">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="Список ячеек" Style="{StaticResource CardTitle}" Margin="0,0,0,12" />
+                            <ListBox ItemsSource="{Binding Cells}" SelectedItem="{Binding SelectedCell}"
+                                     DisplayMemberPath="Label" IsEnabled="{Binding CanChooseRecord}" BorderThickness="0"
+                                     AutomationProperties.Name="Список ячеек"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource StorageCardStyle}" Padding="16" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="Редактирование ячейки" Style="{StaticResource CardTitle}" />
+                            <TextBlock Text="Выберите ячейку в списке." Margin="0,12,0,4" Style="{StaticResource MutedLabel}"
+                                       Visibility="{Binding NeedsCellSelection, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <StackPanel Visibility="{Binding HasCellSelection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="Имя ячейки" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding CellName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Имя ячейки" />
+                                <TextBlock Text="Адрес хранения" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding Addresses}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                                          SelectedValue="{Binding CellAddressId}" AutomationProperties.Name="Адрес хранения" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Занято мест" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding CurrentProgress, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Занято мест" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Всего мест" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding ProgressMax, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Всего мест" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Margin="0,12,0,0" Text="Сохраните или отмените правки, чтобы выбрать другую запись."
+                                           Style="{StaticResource MutedLabel}"
+                                           Visibility="{Binding HasCellChanges, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <DockPanel Margin="0,16,0,0" LastChildFill="False">
+                                    <Button DockPanel.Dock="Left" Content="Удалить" Command="{Binding DeleteCellCommand}"
+                                            Style="{StaticResource StorageAdminDeleteButton}" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Content="Отменить правки" Height="36" Margin="0,0,8,0" Command="{Binding ResetCellCommand}"
+                                                Style="{StaticResource StorageSecondaryButtonStyle}" />
+                                        <Button Content="Сохранить ячейку" Height="36" Command="{Binding SaveCellCommand}"
+                                                Style="{StaticResource StoragePrimaryButtonStyle}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Адреса" IsEnabled="{Binding CanOpenAddressesTab}">
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="3*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource StorageCardStyle}" Padding="16">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="Адреса хранения" Style="{StaticResource CardTitle}" Margin="0,0,0,12" />
+                            <ListBox ItemsSource="{Binding Addresses}" SelectedItem="{Binding SelectedAddress}"
+                                     DisplayMemberPath="Name" IsEnabled="{Binding CanChooseRecord}" BorderThickness="0"
+                                     AutomationProperties.Name="Список адресов"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource StorageCardStyle}" Padding="16" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="Редактирование адреса" Style="{StaticResource CardTitle}" />
+                            <TextBlock Text="Выберите адрес в списке." Margin="0,12,0,4" Style="{StaticResource MutedLabel}"
+                                       Visibility="{Binding NeedsAddressSelection, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <StackPanel Visibility="{Binding HasAddressSelection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="Название адреса" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding AddressName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Название адреса" />
+                                <TextBlock Margin="0,12,0,0" Text="Сохраните или отмените правки, чтобы выбрать другую запись."
+                                           Style="{StaticResource MutedLabel}"
+                                           Visibility="{Binding HasAddressChanges, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <DockPanel Margin="0,16,0,0" LastChildFill="False">
+                                    <Button DockPanel.Dock="Left" Content="Удалить" Command="{Binding DeleteAddressCommand}"
+                                            Style="{StaticResource StorageAdminDeleteButton}" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Content="Отменить правки" Height="36" Margin="0,0,8,0" Command="{Binding ResetAddressCommand}"
+                                                Style="{StaticResource StorageSecondaryButtonStyle}" />
+                                        <Button Content="Сохранить адрес" Height="36" Command="{Binding SaveAddressCommand}"
+                                                Style="{StaticResource StoragePrimaryButtonStyle}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Элементы">
+                <controls:AdminCatalogView Margin="0,14,0,0" DataContext="{Binding Elements}" />
+            </TabItem>
+            <TabItem Header="Свойства">
+                <controls:AdminElementPropertiesView Margin="0,14,0,0" DataContext="{Binding ElementProperties}" />
+            </TabItem>
+            <TabItem Header="Типы">
+                <controls:AdminCatalogView Margin="0,14,0,0" DataContext="{Binding ElementTypes}" />
+            </TabItem>
+            <TabItem Header="Подтипы">
+                <controls:AdminCatalogView Margin="0,14,0,0" DataContext="{Binding ElementSubtypes}" />
+            </TabItem>
+            <TabItem Header="Поиск">
+                <Grid Margin="0,14,0,0" DataContext="{Binding ElementSearch}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="3*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource StorageCardStyle}" Padding="16">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="Поиск по подтипу" Style="{StaticResource StorageAdminCardTitle}" />
+                                <TextBlock Text="Название подтипа" Style="{StaticResource StorageAdminFieldLabel}" />
+                                <DockPanel Margin="0,0,0,12">
+                                    <Button DockPanel.Dock="Right" Margin="8,0,0,0" Height="36" Content="Найти"
+                                            Style="{StaticResource StorageSecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
+                                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="Название подтипа" />
+                                </DockPanel>
+                            </StackPanel>
+                            <ListBox ItemsSource="{Binding Subtypes}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedSubtype}"
+                                     IsEnabled="{Binding CanChooseRecord}" AutomationProperties.Name="Подтипы" BorderThickness="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource StorageCardStyle}" Padding="16">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="Элементы подтипа" Style="{StaticResource StorageAdminCardTitle}" />
+                                <TextBlock Text="{Binding ResultsStatus}" Margin="0,8,0,8" Style="{StaticResource StorageAdminHint}" />
+                            </StackPanel>
+                            <ListBox ItemsSource="{Binding Elements}" DisplayMemberPath="Name" AutomationProperties.Name="Найденные элементы"
+                                     BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Пользователи">
+                <controls:AdminUsersView Margin="0,14,0,0" DataContext="{Binding Users}" />
+            </TabItem>
+        </TabControl>
+
+        <StackPanel Grid.Row="3">
+            <TextBlock Margin="0,10,0,0" Text="{Binding ActiveNotice}" Foreground="{DynamicResource StorageSuccessBrush}"
+                       Visibility="{Binding HasActiveNotice, Converter={StaticResource BooleanToVisibilityConverter}}" TextWrapping="Wrap" />
+            <TextBlock Margin="0,10,0,0" Text="{Binding ActiveError}" Foreground="{DynamicResource StorageDangerBrush}"
+                       Visibility="{Binding HasActiveError, Converter={StaticResource BooleanToVisibilityConverter}}" TextWrapping="Wrap" />
+        </StackPanel>
+    </Grid>
+</UserControl>

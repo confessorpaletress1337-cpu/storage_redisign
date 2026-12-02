@@ -45,6 +45,7 @@ public sealed class MainViewModel : ViewModelBase
     private AsyncRelayCommand? _openAddContainerCommand;
     private AsyncRelayCommand? _openAddElementCommand;
     private AsyncRelayCommand? _openConstructorCommand;
+    private AsyncRelayCommand? _openAdminPanelCommand;
     private AsyncRelayCommand? _showContainersCommand;
     private ViewModelBase? _workspacePage;
     private bool _isWorkspaceConfirmationOpen;
@@ -167,6 +168,9 @@ public sealed class MainViewModel : ViewModelBase
         _commandFactory.CreateCommand(OpenConstructorAsync, "Открытие конструктора", ShowError,
             CanOpenWorkspacePage<ConstructorViewModel>);
 
+    public ICommand OpenAdminPanelCommand => _openAdminPanelCommand ??=
+        _commandFactory.CreateCommand(OpenAdminPanelAsync, "Открытие администрирования", ShowError, CanOpenAdminPanel);
+
     public ICommand ShowContainersCommand => _showContainersCommand ??=
         _commandFactory.CreateCommand(CloseWorkspacePageAsync, "Возврат к контейнерам", ShowError,
             () => !IsRegistryVisible && !IsWorkspaceSaving && !IsWorkspaceConfirmationOpen);
@@ -182,6 +186,9 @@ public sealed class MainViewModel : ViewModelBase
     public bool IsAddingContainer => WorkspacePage is AddContainerViewModel;
     public bool IsAddingElement => WorkspacePage is AddElementViewModel;
     public bool IsConstructorOpen => WorkspacePage is ConstructorViewModel;
+    public bool IsAdminPanelOpen => WorkspacePage is AdminPanelViewModel;
+    public bool CanAccessAdministration =>
+        _authState.IsAuthenticated && string.Equals(Permission, "Admin", StringComparison.OrdinalIgnoreCase);
     public bool IsWorkspaceConfirmationOpen
     {
         get => _isWorkspaceConfirmationOpen;
@@ -193,12 +200,15 @@ public sealed class MainViewModel : ViewModelBase
         AddContainerViewModel page => page.IsSaving,
         AddElementViewModel page => page.IsSaving,
         ConstructorViewModel page => page.IsSaving,
+        AdminPanelViewModel page => page.IsSaving,
         _ => false
     };
 
     private bool CanOpenWorkspacePage<T>() where T : ViewModelBase =>
         WorkspacePage is not T && !IsWorkspaceSaving && !IsWorkspaceConfirmationOpen && !IsSavingPrice && !_isRunningContainerAction
         && (!IsRegistryVisible || !IsLoading);
+
+    private bool CanOpenAdminPanel() => CanAccessAdministration && CanOpenWorkspacePage<AdminPanelViewModel>();
 
     private async Task<bool> ConfirmWorkspaceNavigationAsync()
     {
@@ -208,6 +218,7 @@ public sealed class MainViewModel : ViewModelBase
             AddContainerViewModel page => page.HasUnsavedChanges,
             AddElementViewModel page => page.HasUnsavedChanges,
             ConstructorViewModel page => page.HasUnsavedChanges,
+            AdminPanelViewModel page => page.HasUnsavedChanges,
             _ => false
         };
         if (!hasDraft) return true;
@@ -742,6 +753,14 @@ public sealed class MainViewModel : ViewModelBase
         OpenWorkspacePage(page, page.LoadCommand);
     }
 
+    private async Task OpenAdminPanelAsync()
+    {
+        if (!CanOpenAdminPanel() || !await ConfirmWorkspaceNavigationAsync() || !CanOpenAdminPanel()) return;
+        var page = new AdminPanelViewModel(_apiService, _taskExecutionService, _commandFactory, LoadAsync,
+            _containerDialogs.ConfirmActionAsync);
+        OpenWorkspacePage(page, page.LoadCommand);
+    }
+
     private void OpenWorkspacePage(ViewModelBase page, ICommand loadCommand)
     {
         SetWorkspacePage(page);
@@ -919,6 +938,7 @@ public sealed class MainViewModel : ViewModelBase
         _openAddContainerCommand?.RaiseCanExecuteChanged();
         _openAddElementCommand?.RaiseCanExecuteChanged();
         _openConstructorCommand?.RaiseCanExecuteChanged();
+        _openAdminPanelCommand?.RaiseCanExecuteChanged();
         _showContainersCommand?.RaiseCanExecuteChanged();
     }
 
@@ -960,6 +980,7 @@ public sealed class MainViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsAddingContainer));
                 OnPropertyChanged(nameof(IsAddingElement));
                 OnPropertyChanged(nameof(IsConstructorOpen));
+                OnPropertyChanged(nameof(IsAdminPanelOpen));
                 OnPropertyChanged(nameof(IsWorkspaceSaving));
                 RefreshWorkspaceCommands();
                 _exportExcelCommand?.RaiseCanExecuteChanged();

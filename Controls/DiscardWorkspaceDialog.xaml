@@ -20,9 +20,9 @@
                                          Foreground="{DynamicResource StorageWarningBrush}" />
             </Border>
             <StackPanel Grid.Column="1">
-                <TextBlock Text="Несохранённые данные" FontSize="18" FontWeight="SemiBold"
+                <TextBlock x:Name="DialogTitle" Text="Несохранённые данные" FontSize="18" FontWeight="SemiBold"
                            Foreground="{DynamicResource StorageTextBrush}" />
-                <TextBlock Margin="0,8,0,0" Text="Если перейти сейчас, введённые данные будут потеряны."
+                <TextBlock x:Name="DialogMessage" Margin="0,8,0,0" Text="Если перейти сейчас, введённые данные будут потеряны."
                            FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource StorageMutedTextBrush}" />
             </StackPanel>
             <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,22,0,0"

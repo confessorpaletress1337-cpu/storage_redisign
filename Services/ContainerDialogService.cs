@@ -12,6 +12,7 @@ public interface IContainerDialogService
     bool ShowDocument(ContainerWithDetailDto container, ContainerDocumentOperation operation);
     bool ShowEdit(ContainerWithDetailDto container);
     Task<bool> ConfirmDiscardChangesAsync();
+    Task<bool> ConfirmActionAsync(string title, string message, string action);
 }
 
 public sealed class ContainerDialogService(
@@ -19,6 +20,9 @@ public sealed class ContainerDialogService(
 {
     public async Task<bool> ConfirmDiscardChangesAsync() =>
         await DialogHost.Show(new DiscardWorkspaceDialog(), DiscardWorkspaceDialog.HostIdentifier) is true;
+
+    public async Task<bool> ConfirmActionAsync(string title, string message, string action) =>
+        await DialogHost.Show(new DiscardWorkspaceDialog(title, message, action), DiscardWorkspaceDialog.HostIdentifier) is true;
 
     public bool ShowDocument(ContainerWithDetailDto container, ContainerDocumentOperation operation)
     {

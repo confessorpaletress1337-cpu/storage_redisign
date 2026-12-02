@@ -47,6 +47,22 @@ public interface IApiService
     Task CreateSubtypePropertyAsync(CreateSubtypePropertyRequest request);
     Task CreateCellAddressAsync(string name);
     Task CreateCellAsync(string name, string address);
+    Task<IReadOnlyList<CellDto>> GetAdminCellsAsync(CancellationToken cancellationToken = default);
+    Task UpdateCellAsync(int id, int? newAddressId, UpdateCellRequest request);
+    Task UpdateCellAddressAsync(int id, string name);
+    Task DeleteCellAsync(int id);
+    Task DeleteCellAddressAsync(int id);
+    Task<IReadOnlyList<AdminCatalogItem>> GetAdminCatalogAsync(AdminCatalogKind kind, string search = "",
+        int? subtypeId = null, CancellationToken cancellationToken = default);
+    Task UpdateAdminCatalogItemAsync(AdminCatalogKind kind, AdminCatalogItem item);
+    Task DeleteAdminCatalogItemAsync(AdminCatalogKind kind, int id);
+    Task<AdminElementProperties> GetAdminElementPropertiesAsync(int elementId, CancellationToken cancellationToken = default);
+    Task UpdateAdminElementPropertiesAsync(int elementId, IReadOnlyList<AdminPropertyValue> properties);
+    Task<IReadOnlyList<AdminUserOption>> GetAdminUsersAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AdminUserLookup>> GetAdminOrganizationsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AdminUserLookup>> GetAdminPositionsAsync(CancellationToken cancellationToken = default);
+    Task SaveAdminUserAsync(AdminUserRequest request);
+    Task DeactivateAdminUserAsync(int id);
     Task<IReadOnlyList<SubtypePropertyLink>> GetSubtypePropertyLinksAsync(string subtype, string name, bool linkedOnly,
         CancellationToken cancellationToken = default);
     Task SetSubtypePropertyLinkAsync(string subtype, string property, bool linked);
@@ -337,6 +353,113 @@ public sealed class ApiService : IApiService, IDisposable
     public Task CreateCellAsync(string name, string address) =>
         SendJsonCommandAsync($"api/Cell/CreateCell?name={Uri.EscapeDataString(name)}&cell_address_name={Uri.EscapeDataString(address)}", new { });
 
+    public async Task<IReadOnlyList<CellDto>> GetAdminCellsAsync(CancellationToken cancellationToken = default) =>
+        await PostAsync<List<CellDto>>("api/Cell/GetFilteredCells",
+            new SortRequestDto { Sorts = "Name" }, cancellationToken);
+
+    public Task UpdateCellAsync(int id, int? newAddressId, UpdateCellRequest request)
+    {
+        string endpoint = $"api/Cell/UpdateCell?cellid={id}";
+        if (newAddressId is int addressId) endpoint += $"&celladdressid={addressId}";
+        return SendJsonCommandAsync(endpoint, request, method: HttpMethod.Put);
+    }
+
+    public Task UpdateCellAddressAsync(int id, string name) =>
+        SendJsonCommandAsync($"api/CellAddress/UpdateCellAddress?id={id}", new { Id = id, Name = name }, method: HttpMethod.Put);
+
+    public Task DeleteCellAsync(int id) => DeleteAsync($"api/Cell/DeleteCell?id={id}");
+
+    public Task DeleteCellAddressAsync(int id) => DeleteAsync($"api/CellAddress/DeleteCellAddress?id={id}");
+
+    public async Task<IReadOnlyList<AdminCatalogItem>> GetAdminCatalogAsync(AdminCatalogKind kind, string search = "",
+        int? subtypeId = null, CancellationToken cancellationToken = default)
+    {
+        string endpoint = kind switch
+        {
+            AdminCatalogKind.Element => "api/Element/GetAllFilteredElements",
+            AdminCatalogKind.Type => "api/ElementType/GetFilteredAndSortedElementTypes",
+            AdminCatalogKind.Subtype => "api/ElementSubtype/GetFilteredElementSubtypes",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+        List<string> filters = [];
+        if (subtypeId is int id && kind == AdminCatalogKind.Element) filters.Add($"ElementSubtypeId=={id}");
+        if (!string.IsNullOrWhiteSpace(search)) filters.Add("Name@=*" + search.Trim().Replace(",", @"\,").Replace("|", @"\|"));
+        return await PostAsync<List<AdminCatalogItem>>(endpoint,
+            new SortRequestDto { Sorts = "Name", Filters = string.Join(",", filters) }, cancellationToken);
+    }
+
+    public Task UpdateAdminCatalogItemAsync(AdminCatalogKind kind, AdminCatalogItem item)
+    {
+        string area = AdminCatalogArea(kind);
+        object request = kind switch
+        {
+            AdminCatalogKind.Element => new { item.Id, item.Name, item.ElementSubtypeId, item.Description },
+            AdminCatalogKind.Subtype => new { item.Id, item.Name, item.ElementTypeId },
+            _ => new { item.Id, item.Name }
+        };
+        return SendJsonCommandAsync($"api/{area}/Update{area}?id={item.Id}", request, method: HttpMethod.Put);
+    }
+
+    public Task DeleteAdminCatalogItemAsync(AdminCatalogKind kind, int id)
+    {
+        string area = AdminCatalogArea(kind);
+        return DeleteAsync($"api/{area}/Delete{area}?id={id}");
+    }
+
+    private static string AdminCatalogArea(AdminCatalogKind kind) => kind switch
+    {
+        AdminCatalogKind.Element => "Element",
+        AdminCatalogKind.Type => "ElementType",
+        AdminCatalogKind.Subtype => "ElementSubtype",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
+    public Task<AdminElementProperties> GetAdminElementPropertiesAsync(int elementId, CancellationToken cancellationToken = default) =>
+        GetJsonAsync<AdminElementProperties>($"api/ElementSubtypePropertyHasElement/{elementId}/properties", cancellationToken);
+
+    public Task UpdateAdminElementPropertiesAsync(int elementId, IReadOnlyList<AdminPropertyValue> properties) =>
+        SendJsonCommandAsync($"api/ElementSubtypePropertyHasElement/UpdateAllElementProperties?elementId={elementId}",
+            properties, method: HttpMethod.Put);
+
+    public async Task<IReadOnlyList<AdminUserOption>> GetAdminUsersAsync(CancellationToken cancellationToken = default) =>
+        await PostAsync<List<AdminUserOption>>("api/User/GetFilteredAndSortedUsers",
+            new AdminUserListRequest(Filters: "IsActive == 1"), cancellationToken);
+
+    public async Task<IReadOnlyList<AdminUserLookup>> GetAdminOrganizationsAsync(CancellationToken cancellationToken = default) =>
+        await PostAsync<List<AdminUserLookup>>("api/Organisation/GetFilteredOrganisations",
+            new AdminUserListRequest(), cancellationToken);
+
+    public async Task<IReadOnlyList<AdminUserLookup>> GetAdminPositionsAsync(CancellationToken cancellationToken = default) =>
+        await PostAsync<List<AdminUserLookup>>("api/UserPosition/GetFilteredUserPositions",
+            new AdminUserListRequest(), cancellationToken);
+
+    // Keep the donor's nullable fields for these three requests without changing the general registry filters.
+    private sealed record AdminUserListRequest(
+        string? Filters = null, string? Sorts = null, int? Page = null, int? PageSize = null);
+
+    public async Task SaveAdminUserAsync(AdminUserRequest request)
+    {
+        try
+        {
+            if (request.Id is int id)
+                await SendJsonCommandAsync($"api/User/UpdateUser?userid={id}", request, method: HttpMethod.Put);
+            else
+                await SendJsonCommandAsync("api/User/CreateUser", request);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is { } status)
+        {
+            // A validation response can echo fields from the user request. Do not display it.
+            throw new HttpRequestException($"API не принял данные пользователя (код {(int)status}).", null, status);
+        }
+    }
+
+    public Task DeactivateAdminUserAsync(int id) => DeleteAsync($"api/User/DeActivateUser?id={id}");
+
+    private async Task DeleteAsync(string endpoint)
+    {
+        using HttpResponseMessage response = await SendAsync(() => new(HttpMethod.Delete, endpoint), CancellationToken.None);
+    }
+
     public async Task<IReadOnlyList<SubtypePropertyLink>> GetSubtypePropertyLinksAsync(string subtype, string name, bool linkedOnly,
         CancellationToken cancellationToken = default)
     {
@@ -361,9 +484,11 @@ public sealed class ApiService : IApiService, IDisposable
         return await ReadJsonAsync<T>(response, cancellationToken);
     }
 
-    private async Task SendJsonCommandAsync(string endpoint, object request, CancellationToken cancellationToken = default)
+    private async Task SendJsonCommandAsync(string endpoint, object request, CancellationToken cancellationToken = default,
+        HttpMethod? method = null)
     {
-        using HttpResponseMessage response = await PostRequestAsync(endpoint, request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(
+            () => new(method ?? HttpMethod.Post, endpoint) { Content = JsonContent.Create(request) }, cancellationToken);
     }
 
     public async Task<int?> AddContainerAsync(AddContainerRequest request, CancellationToken cancellationToken = default)

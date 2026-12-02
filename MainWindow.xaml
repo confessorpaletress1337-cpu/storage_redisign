@@ -87,6 +87,15 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="AdminSidebarItemStyle" TargetType="Button" BasedOn="{StaticResource SidebarItemStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsAdminPanelOpen}" Value="True">
+                    <Setter Property="Foreground" Value="White" />
+                    <Setter Property="Background" Value="{DynamicResource StorageBrandMidBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="CompactIconButtonStyle"
                TargetType="Button"
                BasedOn="{StaticResource StorageIconButtonStyle}">
@@ -507,7 +516,8 @@
                         </StackPanel>
                     </Button>
 
-                    <Button Style="{StaticResource SidebarItemStyle}">
+                    <Button Style="{StaticResource AdminSidebarItemStyle}" Command="{Binding OpenAdminPanelCommand}"
+                            Visibility="{Binding CanAccessAdministration, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <StackPanel Orientation="Horizontal">
                             <materialDesign:PackIcon Width="20" Height="20" Kind="ShieldAccountOutline" />
                             <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="Администрирование" />
@@ -668,6 +678,7 @@
                 <DataTemplate DataType="{x:Type vm:AddContainerViewModel}"><controls:AddContainerView /></DataTemplate>
                 <DataTemplate DataType="{x:Type vm:AddElementViewModel}"><controls:AddElementView /></DataTemplate>
                 <DataTemplate DataType="{x:Type vm:ConstructorViewModel}"><controls:ConstructorView /></DataTemplate>
+                <DataTemplate DataType="{x:Type vm:AdminPanelViewModel}"><controls:AdminPanelView /></DataTemplate>
             </ContentControl.Resources>
             <ContentControl.Style>
                 <Style TargetType="ContentControl">

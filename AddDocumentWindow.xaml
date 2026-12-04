@@ -10,6 +10,19 @@
                  GlowBrush="{DynamicResource StorageBrandMidBrush}"
                  Background="{DynamicResource StorageShellBrush}"
                  Foreground="{DynamicResource StorageTextBrush}">
+    <mah:MetroWindow.Resources>
+        <Style x:Key="IssueWordButtonStyle" TargetType="Button" BasedOn="{StaticResource StorageSecondaryButtonStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource StorageTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource StorageOutlineBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource StorageSelectionBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource StorageBrandEndBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </mah:MetroWindow.Resources>
     <Border Margin="16" Padding="18" Style="{StaticResource StorageCardStyle}">
         <Grid>
             <Grid.RowDefinitions>
@@ -87,14 +100,24 @@
             <StackPanel Grid.Row="2" Margin="0,12,0,0">
                 <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap"
                            Foreground="{DynamicResource StorageDangerBrush}" />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Height="36" Padding="12,0" Margin="0,0,8,0" IsCancel="True" IsEnabled="{Binding CanEdit}"
-                            Style="{StaticResource StorageSecondaryButtonStyle}" Content="Отмена" />
-                    <Button Height="36" Padding="14,0" Command="{Binding SaveCommand}"
-                            Style="{StaticResource StoragePrimaryButtonStyle}" Content="Подтвердить" />
-                </StackPanel>
+                <TextBlock Text="{Binding WordStatus}" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Visibility="{Binding HasWordStatus, Converter={StaticResource BooleanToVisibilityConverter}}"
+                           Foreground="{DynamicResource StorageMutedTextBrush}" />
+                <DockPanel LastChildFill="False">
+                    <Button DockPanel.Dock="Left" Height="36" Padding="12,0" Content="Создать заявку Word"
+                            Style="{StaticResource IssueWordButtonStyle}" Command="{Binding GenerateWordCommand}"
+                            ToolTip="Заявка заполняется количеством из этой формы и сохраняется отдельно от выдачи."
+                            ToolTipService.ShowOnDisabled="True"
+                            Visibility="{Binding CanGenerateWord, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Height="36" Padding="12,0" Margin="0,0,8,0" IsCancel="True" IsEnabled="{Binding CanEdit}"
+                                Style="{StaticResource StorageSecondaryButtonStyle}" Content="Отмена" />
+                        <Button Height="36" Padding="14,0" Command="{Binding SaveCommand}"
+                                Style="{StaticResource StoragePrimaryButtonStyle}" Content="Подтвердить" />
+                    </StackPanel>
+                </DockPanel>
                 <ProgressBar Height="3" Margin="0,6,0,0" IsIndeterminate="True"
-                             Visibility="{Binding IsSaving, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                             Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}" />
             </StackPanel>
         </Grid>
     </Border>

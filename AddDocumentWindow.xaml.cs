@@ -10,7 +10,7 @@ public partial class AddDocumentWindow : MetroWindow
         InitializeComponent();
         DataContext = viewModel;
         Loaded += (_, _) => viewModel.Load();
-        Closing += (_, args) => args.Cancel = viewModel.IsSaving;
+        Closing += (_, args) => args.Cancel = viewModel.IsBusy;
         Closed += (_, _) => viewModel.Close();
     }
 }

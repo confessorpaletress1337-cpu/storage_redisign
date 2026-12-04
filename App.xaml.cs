@@ -77,6 +77,7 @@ public partial class App : Application
         services.AddSingleton<ICommandFactory, CommandFactory>();
         services.AddSingleton<IContainerDialogService, ContainerDialogService>();
         services.AddSingleton<IExcelExportService, ExcelExportService>();
+        services.AddSingleton<IGenerateWordService, GenerateWordService>();
         services.AddTransient<LoginViewModel>();
         services.AddTransient<LoginWindow>();
         services.AddTransient<MainViewModel>();
